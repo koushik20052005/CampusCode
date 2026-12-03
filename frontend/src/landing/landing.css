@@ -40,6 +40,10 @@
   margin: 0;
   min-width: 360px;
   background: var(--paper);
+  /* 10% zoom-out of the whole landing page (user asked for -10% so it
+     looks good). zoom reflows layout like a browser zoom-out, unlike
+     transform: scale() which would leave layout gaps/overflow. */
+  zoom: 0.9;
 }
 .cc-landing button,
 .cc-landing a {
