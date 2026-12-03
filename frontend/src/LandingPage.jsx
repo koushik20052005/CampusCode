@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { useLocation } from "react-router-dom";
-import { apiFetch } from "./api";
 import { entranceMotion } from "./landing/lib/motion.js";
 import SiteHeader from "./landing/SiteHeader.jsx";
 import BackgroundCubesGridDemo from "./landing/BackgroundCubesGridDemo.tsx";
@@ -26,31 +25,13 @@ import "./landing/r5-sections.css";
 import "./landing/site-modals.css";
 import "./landing/rb/Stack.css";
 
-// ENTER THE ARENA lists real published events from GET /hackathons/public
-// (backend already filters PUBLISHED + status OPEN/LIVE, max 6).
-// If nothing is live, ONE verified fallback ticket is shown for
-// OpenVerse '26 (registration on Unstop). No invented events.
-
-const OPENVERSE_FALLBACK = {
-  category: "OPEN INNOVATION",
-  title: "OpenVerse '26",
-  description: "One universe. Infinite ideas.",
-  status: "OPEN",
-  href: "https://unstop.com/o/Xv5U7l2",
-};
-
-function mapEventToTicket(event) {
-  const track = String(event.track || "HACKATHON").toUpperCase();
-  return {
-    category: track,
-    title: String(event.title || "HACKATHON").toUpperCase(),
-    description:
-      event.description ||
-      `A ${track.toLowerCase()} hackathon on CampusCode.`,
-    status: String(event.status || "OPEN").toUpperCase(),
-    href: "/register",
-  };
-}
+// EXACT COPY of the preview landing (campuscode-redesign-code /
+// https://campuscode-changes.vercel.app): the landing renders the
+// preview's own data — the placeholder arena tickets from
+// landing/r5/landingContent.js (AI ENGINEERING / FUTURE WEB /
+// CAMPUS TECH) — exactly as the preview does. It deliberately does NOT
+// fetch real events from /hackathons/public; that Phase 1 adaptation
+// was removed per the user's exact-copy demand.
 
 function FinalCtaSection() {
   return (
@@ -74,28 +55,8 @@ export default function LandingPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const reduceMotion = useReducedMotion();
   const location = useLocation();
-  const [arenaEvents, setArenaEvents] = useState(null);
 
   const closeMenu = () => setMenuOpen(false);
-
-  // ENTER THE ARENA — real published events from the public endpoint.
-  // null = loading; [] = none live (fallback ticket shown below).
-  useEffect(() => {
-    let cancelled = false;
-    apiFetch("/hackathons/public")
-      .then((data) => {
-        if (cancelled) return;
-        const list = Array.isArray(data?.hackathons) ? data.hackathons : [];
-        setArenaEvents(list.slice(0, 6));
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setArenaEvents([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   // Smooth anchor scrolling + header offset apply only while the landing
   // is mounted, so they never leak into the panels or auth pages.
@@ -145,13 +106,6 @@ export default function LandingPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const tickets =
-    arenaEvents === null
-      ? [OPENVERSE_FALLBACK]
-      : arenaEvents.length === 0
-        ? [OPENVERSE_FALLBACK]
-        : arenaEvents.map(mapEventToTicket);
-
   return (
     <div
       className="cc-landing app-shell"
@@ -185,10 +139,10 @@ export default function LandingPage() {
           <BuildersSection />
         </motion.div>
         <motion.div {...entranceMotion(reduceMotion, 5)}>
-          <TracksSection events={tickets} />
+          <TracksSection />
         </motion.div>
         <motion.div {...entranceMotion(reduceMotion, 6)}>
-          <HackathonsSection events={tickets} />
+          <HackathonsSection />
         </motion.div>
         <motion.div {...entranceMotion(reduceMotion, 7)}>
           <MissionSection />

@@ -1,12 +1,8 @@
+import { hackathons } from "./landingContent";
 import EventTickets from "./EventTickets";
+import EventCalendar from "./EventCalendar";
 
-// Ported from the preview. Adapted: the preview read placeholder events
-// from ./landingContent (other organisations' events) and rendered an
-// unused calendar variant. The real app passes REAL events in via the
-// `events` prop (mapped in LandingPage.jsx from GET /hackathons/public,
-// with an OpenVerse '26 fallback when nothing is live). No invented data.
-
-export default function HackathonsSection({ events = [] }) {
+export default function HackathonsSection({ variant = "tickets" }) {
   return (
     <section
       id="hackathons"
@@ -29,7 +25,11 @@ export default function HackathonsSection({ events = [] }) {
             View all <span aria-hidden="true">↗</span>
           </a>
         </div>
-        <EventTickets events={events} />
+        {variant === "calendar" ? (
+          <EventCalendar events={hackathons} />
+        ) : (
+          <EventTickets events={hackathons} />
+        )}
       </div>
     </section>
   );

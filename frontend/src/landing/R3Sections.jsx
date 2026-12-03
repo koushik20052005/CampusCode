@@ -3,10 +3,7 @@ import Stack from './rb/Stack';
 import BlurText from './rb/BlurText';
 import Barcode from './Barcode';
 import Reveal from './Reveal';
-
-// Ported: the preview read placeholder tickets from ./r5/landingContent
-// (other organisations' events). The real app passes REAL events in via
-// the `events` prop instead — see LandingPage.jsx. No invented data.
+import { hackathons } from './r5/landingContent';
 
 /* ------------------------------------------------------------------ */
 /* Crossing "caution tape" marquee + SHUFFLE THE DECK                 */
@@ -145,24 +142,21 @@ export function SectionHead({ n, label, title }) {
 }
 
 /* ---------------- HACKATHON TICKETS: draggable deck of arena passes ---------------- */
-/* Tickets come from the `events` prop (real events, mapped in LandingPage). */
 const TICKET_TONES = ['purple', 'ink', 'lime'];
+const HACKATHON_TICKETS = hackathons.map((h, i) => ({
+  ...h,
+  code: `CC-0${i + 1}`,
+  tone: TICKET_TONES[i % TICKET_TONES.length],
+}));
 
-function Tracks({ events = [] }) {
-  const HACKATHON_TICKETS = events.map((h, i) => ({
-    ...h,
-    code: `CC-0${i + 1}`,
-    tone: TICKET_TONES[i % TICKET_TONES.length],
-  }));
+function Tracks() {
   return (
     <section className="section wrap tracks-zoom" id="tracks">
       <div className="tracks tracks--center">
         <div className="tracks__copy tracks__copy--center">
           <SectionHead n="03" label="Enter the arena" title="SHUFFLE THE TICKETS." />
           <p className="tracks__lead tracks__lead--center">
-            {HACKATHON_TICKETS.length > 1
-              ? `${HACKATHON_TICKETS.length} hackathons, one arena pass. Drag the top ticket away to preview the next challenge.`
-              : 'Drag the top ticket away to preview the next challenge.'}
+            Three hackathons, one arena pass. Drag the top ticket away to preview the next challenge.
           </p>
         </div>
 

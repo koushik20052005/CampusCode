@@ -60,7 +60,7 @@ export default function AboutSection() {
         <div className="cc-about__top">
           <span className="cc-about__no">01</span>
           <span className="cc-about__dot" aria-hidden="true"></span>
-          <p className="cc-about__label">WHAT IS CAMPUSCODE?</p>
+          <p className="cc-about__label">WHAT IS CAMPUSCODE?898</p>
         </div>
 
         <div className="cc-about__grid">
