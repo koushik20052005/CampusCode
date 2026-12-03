@@ -1,0 +1,252 @@
+/* ------------------------------------------------------------------ */
+/* Site modals — Terms / Privacy / Contact / Hackathon Rules / FAQ.      */
+/* Matches the site UI: cream bg, black text, violet #7665ff + lime     */
+/* #a8e62e accents, Inter body + DM Mono labels.                        */
+/*                                                                      */
+/* The clone's global rules force every <p>/<li> to 13px and every      */
+/* <a>/<button>/<input>/<label> to 12px (styles.css:922-923), so every   */
+/* size below is scoped under .site-modal-root with !important, the     */
+/* same pattern the footer and auth CSS already use.                     */
+/* ------------------------------------------------------------------ */
+
+.site-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(11, 11, 11, 0.55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: site-modal-fade 0.2s ease both;
+}
+
+@keyframes site-modal-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.site-modal {
+  width: min(640px, 100%);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid #e7e7e0;
+  border-radius: 20px;
+  box-shadow: 0 24px 60px rgba(11, 11, 11, 0.25), 0 4px 14px rgba(11, 11, 11, 0.12);
+  animation: site-modal-rise 0.25s ease both;
+}
+
+@keyframes site-modal-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+.site-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.4rem 1.6rem 1.1rem;
+  border-bottom: 1px solid #e7e7e0;
+}
+
+.app-shell .site-modal-root .site-modal-eyebrow {
+  font-family: "DM Mono", monospace !important;
+  font-size: 10px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.14em !important;
+  text-transform: uppercase !important;
+  color: #7665ff !important;
+}
+
+.app-shell .site-modal-root .site-modal-title {
+  margin: 0.35rem 0 0 !important;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif !important;
+  font-size: 1.45rem !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.01em !important;
+  line-height: 1.15 !important;
+  color: #111111 !important;
+}
+
+.app-shell .site-modal-root .site-modal-close {
+  flex: 0 0 auto !important;
+  width: 40px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  padding: 0 !important;
+  display: grid !important;
+  place-items: center !important;
+  border: 1px solid #e7e7e0 !important;
+  border-radius: 50% !important;
+  background: #ffffff !important;
+  color: #111111 !important;
+  font-size: 22px !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+  transition: background 0.2s ease !important;
+}
+
+.app-shell .site-modal-root .site-modal-close:hover { background: #f7f7f4 !important; }
+
+.site-modal-body {
+  padding: 1.4rem 1.6rem 1.6rem;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.app-shell .site-modal-root .site-modal-body p,
+.app-shell .site-modal-root .site-modal-body li {
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif !important;
+  font-size: 15px !important;
+  line-height: 1.65 !important;
+  color: #44443f !important;
+}
+
+.app-shell .site-modal-root .site-modal-body h3 {
+  margin: 1.2rem 0 0.35rem !important;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  line-height: 1.4 !important;
+  color: #111111 !important;
+}
+
+.app-shell .site-modal-root .site-modal-body h3:first-child { margin-top: 0 !important; }
+.app-shell .site-modal-root .site-modal-body p:first-child { margin-top: 0 !important; }
+.app-shell .site-modal-root .site-modal-body p:last-child { margin-bottom: 0 !important; }
+
+.app-shell .site-modal-root .site-modal-updated {
+  font-family: "DM Mono", monospace !important;
+  font-size: 11px !important;
+  letter-spacing: 0.1em !important;
+  text-transform: uppercase !important;
+  color: #888881 !important;
+}
+
+.app-shell .site-modal-root .site-modal-mail {
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  color: #7665ff !important;
+  text-decoration: none !important;
+}
+
+.app-shell .site-modal-root .site-modal-mail:hover { text-decoration: underline !important; }
+
+/* ---- contact form ---- */
+
+.site-modal-form { margin-top: 1.2rem; }
+
+.site-modal-form label { display: block; margin-bottom: 0.9rem; }
+
+.app-shell .site-modal-root .site-modal-form label > span {
+  display: block !important;
+  margin-bottom: 0.35rem !important;
+  font-family: "DM Mono", monospace !important;
+  font-size: 10px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.13em !important;
+  text-transform: uppercase !important;
+  color: #55554f !important;
+}
+
+.app-shell .site-modal-root .site-modal-form input,
+.app-shell .site-modal-root .site-modal-form textarea {
+  width: 100% !important;
+  padding: 0.75rem 0.9rem !important;
+  border: 1px solid #cfcfc6 !important;
+  border-radius: 12px !important;
+  background: transparent !important;
+  color: #111111 !important;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif !important;
+  font-size: 15px !important;
+  outline: none !important;
+}
+
+.app-shell .site-modal-root .site-modal-form input:focus,
+.app-shell .site-modal-root .site-modal-form textarea:focus {
+  border-color: #7665ff !important;
+  box-shadow: 0 0 0 2px rgba(118, 101, 255, 0.25) !important;
+}
+
+.app-shell .site-modal-root .site-modal-form textarea {
+  resize: vertical !important;
+  min-height: 110px !important;
+}
+
+.app-shell .site-modal-root .site-modal-btn {
+  width: 100% !important;
+  min-height: 3rem !important;
+  padding: 0.8rem 1.3rem !important;
+  border: 1px solid transparent !important;
+  border-radius: 999px !important;
+  background: #111111 !important;
+  color: #ffffff !important;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+}
+
+.app-shell .site-modal-root .site-modal-btn:hover { background: #26261f !important; }
+
+/* ---- contact success ---- */
+
+.site-modal-success { text-align: center; }
+
+.app-shell .site-modal-root .site-modal-check {
+  width: 56px !important;
+  height: 56px !important;
+  margin: 0.4rem auto 1rem !important;
+  display: grid !important;
+  place-items: center !important;
+  border-radius: 50% !important;
+  background: #a8e62e !important;
+  color: #111111 !important;
+  font-size: 26px !important;
+  font-weight: 800 !important;
+  animation: site-modal-pop 0.35s ease both !important;
+}
+
+@keyframes site-modal-pop {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.app-shell .site-modal-root .site-modal-success h3 {
+  font-size: 1.25rem !important;
+  margin-bottom: 0.5rem !important;
+}
+
+.app-shell .site-modal-root .site-modal-note {
+  font-size: 13px !important;
+  color: #888881 !important;
+}
+
+.app-shell .site-modal-root .site-modal-success .site-modal-btn { margin-top: 1.1rem !important; }
+
+/* ---- mobile: full-width sheet ---- */
+
+@media (max-width: 560px) {
+  .site-modal-backdrop { padding: 0.75rem; }
+
+  .site-modal { max-height: 88vh; border-radius: 18px; }
+
+  .site-modal-head { padding: 1.1rem 1.1rem 0.9rem; }
+
+  .app-shell .site-modal-root .site-modal-title { font-size: 1.2rem !important; }
+
+  .site-modal-body { padding: 1.1rem 1.1rem 1.3rem; }
+
+  .app-shell .site-modal-root .site-modal-body p,
+  .app-shell .site-modal-root .site-modal-body li { font-size: 14px !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-modal-backdrop, .site-modal, .site-modal-check { animation: none !important; }
+}

@@ -1,0 +1,397 @@
+/* =====================================================================
+   "HOW IT WORKS" SECTION  (components/landing/HowItWorks.jsx)
+   ---------------------------------------------------------------------
+   Loaded only while the landing page is shown (usePageStyles in HowItWorks).
+   Every selector starts with .cc-hiw, so it cannot affect any other section.
+   Colours: black / white / grey only - no purple, no gradients.
+
+   The cards live on a "stage" with a fixed aspect ratio. Their positions are set from
+   JSX through CSS variables (--dl/--dt/--dw/--dh/--dr/--dz for desktop, --ml/... for
+   mobile) and the SVG curves use the same coordinate space, so they never drift apart.
+   Type inside the stage is sized in cqw (1% of the stage width) so it scales with it.
+   ===================================================================== */
+
+.cc-hiw {
+    --hiw-ink: #111111;
+    --hiw-paper: #ffffff;
+    --hiw-purple: var(--purple, #7665ff);
+    --hiw-lime: var(--lime, #a8e62e);
+    --hiw-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+
+    position: relative;
+
+    width: 100%;
+    padding: clamp(64px, 6vw, 96px) clamp(16px, 5vw, 72px) clamp(64px, 6vw, 96px);
+
+    /* same base colour and top/bottom hairlines the section always had */
+    background-color: #f8f8f6;
+    border-top: 1px solid rgba(0, 0, 0, 0.08);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+
+    /* the same fine grid recipe the other landing sections use */
+    /* background-image:
+        linear-gradient(rgba(0, 0, 0, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 0, 0, 0.035) 1px, transparent 1px);
+    background-size: 44px 44px; */
+
+    overflow-x: clip;
+    color: var(--hiw-ink);
+    font-family: var(--font-main, "Inter", Arial, Helvetica, sans-serif);
+}
+
+.cc-hiw__inner {
+    width: 100%;
+    max-width: 1320px;
+    margin: 0 auto;
+}
+
+/* ================= HEADING ================= */
+
+.cc-hiw__head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    margin-bottom: clamp(32px, 4vw, 56px);
+
+    text-align: center;
+}
+
+.cc-hiw__title {
+    margin: 0;
+
+    font-size: clamp(36px, 4vw, 56px);
+    font-weight: 900;
+    line-height: 0.9;
+    letter-spacing: -0.05em;
+    text-transform: uppercase;
+
+    color: var(--hiw-ink);
+}
+
+.cc-hiw__line {
+    display: block;
+}
+
+/* second line leans forward, like the reference */
+.cc-hiw__line--italic {
+    font-style: italic;
+    color: var(--hiw-purple);
+    padding-right: 0.06em; /* keeps the slanted full stop from being clipped */
+}
+
+.cc-hiw__sub {
+    margin: clamp(20px, 2.4vw, 32px) 0 0;
+
+    font-size: clamp(15px, 1.5vw, 20px);
+    font-weight: 400;
+    line-height: 1.4;
+    letter-spacing: -0.01em;
+
+    color: var(--muted, #71716f);
+}
+
+/* ================= STAGE ================= */
+
+.cc-hiw__stage {
+    position: relative;
+
+    width: 100%;
+    max-width: 1120px;
+    margin-inline: auto;
+    aspect-ratio: 1240 / 440;
+
+    container-type: inline-size;
+}
+
+.cc-hiw__cards {
+    position: absolute;
+    inset: 0;
+
+    margin: 0;
+    padding: 0;
+
+    list-style: none;
+}
+
+/* one grid cell of the layout: placement only, no look */
+.cc-hiw__slot {
+    --rot: var(--dr);
+
+    position: absolute;
+
+    left: var(--dl);
+    top: var(--dt);
+    width: var(--dw);
+    height: var(--dh);
+
+    z-index: var(--dz);
+}
+
+/* entrance wrapper (Framer Motion moves this one, so it never fights the hover below) */
+.cc-hiw__enter {
+    width: 100%;
+    height: 100%;
+}
+
+/* ================= CARD ================= */
+
+.cc-hiw__card {
+    position: relative;
+
+    display: flex;
+    flex-direction: column;
+
+    width: 100%;
+    height: 100%;
+    padding: 2.3cqw 3cqw 0; /* side padding is wider than the overlap, so text is never covered */
+
+    background: var(--hiw-paper);
+    border: 1.5px solid rgba(118, 101, 255, 0.25);
+    border-radius: 2.2cqw;
+
+    box-shadow:
+        0 1.1cqw 2.2cqw -0.8cqw rgba(0, 0, 0, 0.22),
+        0 0.15cqw 0.5cqw rgba(0, 0, 0, 0.08);
+
+    transform: rotate(var(--rot));
+    transform-origin: 50% 50%;
+
+    transition:
+        transform 0.55s var(--hiw-ease),
+        box-shadow 0.55s var(--hiw-ease);
+}
+
+/* step number */
+.cc-hiw__no {
+    display: block;
+
+    font-size: 4.3cqw;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    font-variant-numeric: lining-nums;
+
+    color: var(--hiw-purple);
+}
+
+/* short dash under the number */
+.cc-hiw__bar {
+    display: block;
+
+    width: 2.6cqw;
+    height: 3px;
+
+    margin: 1.2cqw 0 2.1cqw;
+
+    background: var(--hiw-lime);
+    border-radius: 2px;
+}
+
+.cc-hiw__card-title {
+    margin: 0 0 0.9cqw;
+
+    font-size: 2.65cqw;
+    font-weight: 900;
+    line-height: 1.05;
+    letter-spacing: -0.04em;
+
+    color: var(--hiw-ink);
+}
+
+/* underline that reveals on hover */
+.cc-hiw__card-title span {
+    display: inline-block;
+    position: relative;
+    padding-bottom: 0.3cqw;
+}
+
+.cc-hiw__card-title span::after {
+    content: "";
+
+    position: absolute;
+    left: 0;
+    bottom: 0;
+
+    width: 100%;
+    height: 3px;
+
+    background: var(--hiw-lime);
+    border-radius: 2px;
+
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 0.5s var(--hiw-ease);
+}
+
+.cc-hiw__text {
+    max-width: 92%;
+    margin: 0;
+
+    font-size: clamp(11.5px, 1.45cqw, 20px);
+    font-weight: 500;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+
+    color: var(--hiw-ink);
+}
+
+/* arrow, bottom-right */
+.cc-hiw__arrow {
+    position: absolute;
+
+    right: 3cqw;
+    bottom: 1.9cqw;
+
+    width: clamp(18px, 2.3cqw, 30px);
+    height: auto;
+
+    fill: none;
+    stroke: var(--hiw-purple);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+
+    transition: transform 0.5s var(--hiw-ease);
+}
+
+/* ================= HOVER (mouse devices only) ================= */
+
+@media (hover: hover) {
+    .cc-hiw__card:hover {
+        /* lift a little and settle closer to level */
+        transform: translateY(-0.7cqw) rotate(calc(var(--rot) * 0.3));
+
+        box-shadow:
+            0 2.2cqw 3.4cqw -0.9cqw rgba(0, 0, 0, 0.3),
+            0 0.2cqw 0.7cqw rgba(0, 0, 0, 0.1);
+    }
+
+    .cc-hiw__card:hover .cc-hiw__arrow {
+        transform: translateX(0.8cqw);
+    }
+
+    .cc-hiw__card:hover .cc-hiw__card-title span::after {
+        transform: scaleX(1);
+    }
+}
+
+/* ================= CONNECTING LINES ================= */
+
+.cc-hiw__lines {
+    position: absolute;
+    inset: 0;
+
+    width: 100%;
+    height: 100%;
+
+    overflow: visible;
+    pointer-events: none;
+
+    z-index: 10; /* above every card, but never intercepts the mouse */
+}
+
+.cc-hiw__lines--mobile {
+    display: none;
+}
+
+.cc-hiw__curve {
+    fill: none;
+    stroke: var(--hiw-ink);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* hollow end point: white inside, black ring */
+.cc-hiw__dot {
+    fill: var(--hiw-paper);
+    stroke: var(--hiw-ink);
+    stroke-width: 2.4;
+}
+
+/* ================= MOBILE: zig-zag column ================= */
+
+@media (max-width: 839px) {
+    .cc-hiw__stage {
+        aspect-ratio: 400 / 1170;
+
+        /* keeps the column a comfortable size on portrait tablets */
+        max-width: 480px;
+        margin: 0 auto;
+    }
+
+    .cc-hiw__slot {
+        --rot: var(--mr);
+
+        left: var(--ml);
+        top: var(--mt);
+        width: var(--mw);
+        height: var(--mh);
+
+        z-index: var(--mz);
+    }
+
+    .cc-hiw__lines--desktop {
+        display: none;
+    }
+
+    .cc-hiw__lines--mobile {
+        display: block;
+    }
+
+    .cc-hiw__card {
+        padding: 5cqw 5cqw 0;
+        border-radius: 5.5cqw;
+        box-shadow:
+            0 3cqw 5cqw -2cqw rgba(0, 0, 0, 0.24),
+            0 0.4cqw 1.4cqw rgba(0, 0, 0, 0.08);
+    }
+
+    .cc-hiw__no {
+        font-size: 11.5cqw;
+    }
+
+    .cc-hiw__bar {
+        width: 7cqw;
+        margin: 3cqw 0 5cqw;
+    }
+
+    .cc-hiw__card-title {
+        margin-bottom: 2.4cqw;
+        font-size: 8cqw;
+    }
+
+    .cc-hiw__card-title span {
+        padding-bottom: 0.8cqw;
+    }
+
+    .cc-hiw__text {
+        max-width: 100%;
+        font-size: clamp(13px, 4.1cqw, 17px);
+    }
+
+    .cc-hiw__arrow {
+        right: 5cqw;
+        bottom: 11cqw; /* sits above the strip where the next card overlaps */
+        width: clamp(20px, 6.5cqw, 28px);
+    }
+
+    .cc-hiw__title {
+        font-size: clamp(36px, 11vw, 56px);
+    }
+}
+
+/* ================= REDUCED MOTION ================= */
+
+@media (prefers-reduced-motion: reduce) {
+    .cc-hiw__card,
+    .cc-hiw__arrow,
+    .cc-hiw__card-title span::after {
+        transition-duration: 0.01ms;
+    }
+
+    .cc-hiw__card:hover {
+        transform: rotate(var(--rot));
+    }
+}

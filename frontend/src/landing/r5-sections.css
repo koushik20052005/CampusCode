@@ -1,0 +1,176 @@
+/* ------------------------------------------------------------------ */
+/* Resource 5 — rajshahdev966/Campus-Code-Redesign-version              */
+/* ENTER THE ARENA (#hackathons) + GREAT IDEAS NEED BUILDERS (#mission) */
+/*                                                                      */
+/* Component rules below are copied VERBATIM from that repo's            */
+/* src/index.css, only prefixed with the section id so they cannot      */
+/* collide with the clone's own classes (.eyebrow / .reveal exist       */
+/* here with different styles). Token values are the source repo's      */
+/* :root values, scoped to the two sections so the rest of the page     */
+/* keeps the clone's tokens.                                            */
+/* ------------------------------------------------------------------ */
+
+/* Source :root tokens, scoped to the two new sections. */
+#hackathons,
+#mission {
+  --bg: #f7f7f4;
+  --white: #ffffff;
+  --purple: #7665ff;
+  --lime: #a8e62e;
+  --ink: #111111;
+  --muted: #777972;
+  --border: #ddded7;
+  --surface: #f0f0ec;
+  --purple-soft: color-mix(in srgb, var(--purple) 8%, var(--bg));
+  --lime-soft: color-mix(in srgb, var(--lime) 12%, var(--bg));
+  --font-body: "Inter", sans-serif;
+  --font-label: "DM Mono", monospace;
+  --content-width: 80rem;
+  --page-gutter: clamp(1.25rem, 5vw, 5rem);
+  --section-space: clamp(4.5rem, 8vw, 8rem);
+  --corner-control: 0.5rem;
+  --motion-fast: 160ms;
+  --motion-normal: 280ms;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --elevation-floating: 0 16px 48px rgb(17 17 17 / 10%);
+}
+
+/* --- Shared layout helpers (verbatim, source index.css) --- */
+#hackathons .workspace-width,
+#mission .workspace-width { width: calc(100% - 2 * var(--page-gutter)); max-width: var(--content-width); margin-inline: auto; }
+#hackathons.landing-section { padding-block: var(--section-space); }
+#mission .eyebrow { font-family: var(--font-label); font-size: 10px; line-height: 1.6; letter-spacing: 0.08em; text-transform: uppercase; }
+#mission .reveal { opacity: 0; transform: translateY(28px); transition: opacity 0.9s ease, transform 0.9s cubic-bezier(0.2, 0.65, 0.3, 1); transition-delay: var(--reveal-delay, 0ms); }
+#mission .reveal.is-visible { opacity: 1; transform: translateY(0); }
+@media (prefers-reduced-motion: reduce) {
+  #mission .reveal { opacity: 1; transform: none; }
+}
+#mission .outline-fill { width: fit-content; color: transparent; -webkit-text-stroke: 1px var(--purple); background-image: linear-gradient(var(--purple), var(--purple)); background-repeat: no-repeat; background-position: left center; background-size: 0% 100%; background-clip: text; -webkit-background-clip: text; transition: background-size 350ms var(--motion-ease); }
+#mission .outline-fill:is(:hover, :focus) { background-size: 100% 100%; }
+#mission .outline-fill:focus-visible { outline: 1px dashed var(--purple); outline-offset: 6px; }
+#mission .mission-heading em.outline-fill { color: transparent; }
+
+/* --- Tailwind utilities the clone's Tailwind v4 does NOT generate --- */
+/* (no @theme for these colour names in the clone; scoped fallbacks    */
+/* with id specificity so they win over any generated utility.)        */
+#hackathons .border-line,
+#mission .border-line { border-color: var(--border); }
+#hackathons .bg-canvas { background-color: var(--bg); }
+#hackathons .text-purple,
+#mission .text-purple { color: var(--purple); }
+#hackathons .text-muted { color: var(--muted); }
+#hackathons .font-mono { font-family: var(--font-label); }
+
+/* --- Font-size compatibility --- */
+/* The clone forces every <p> to 13px and every <a> to 12px via         */
+/* `.app-shell :is(p, li) { ... !important; }`. These id-scoped        */
+/* !important rules restore the source's exact sizes.                  */
+#hackathons .workspace-width > p { font-size: 10px !important; }
+#hackathons .arena-heading + p { font-size: 14px !important; }
+#hackathons .arena-category { font-size: 9px !important; }
+#hackathons .arena-description { font-size: 13px !important; }
+#hackathons .arena-calendar > p { font-size: 10px !important; }
+#hackathons .arena-calendar-link { font-size: 11px !important; }
+#mission .mission-description { font-size: 15px !important; }
+
+/* --- ENTER THE ARENA (verbatim, source index.css lines 132-200) --- */
+#hackathons .arena-heading { font-size: clamp(30px, 4.2vw, 52px); font-weight: 850; line-height: 1.05; letter-spacing: -.055em; text-transform: uppercase; }
+#hackathons .arena-view-all { display: inline-flex; align-items: center; gap: 20px; padding-block: 8px; border-bottom: 1px solid var(--border); font-size: 12px; font-weight: 600; transition: color var(--motion-fast), border-color var(--motion-fast); }
+#hackathons .arena-view-all:hover { color: var(--purple); border-color: var(--purple); }
+#hackathons .arena-category { font-family: var(--font-label); font-size: 9px; line-height: 1.5; letter-spacing: .08em; color: var(--muted); }
+#hackathons .arena-event-title { font-size: clamp(20px, 2.25vw, 28px); font-weight: 750; line-height: 1.1; letter-spacing: -.045em; }
+#hackathons .arena-description { margin-top: 9px; font-size: 13px; line-height: 1.7; color: var(--muted); }
+#hackathons .arena-status { display: inline-flex; align-items: center; gap: 7px; font-family: var(--font-label); font-size: 9px; line-height: 1.5; letter-spacing: .08em; color: var(--muted); }
+#hackathons .arena-status-dot { width: 6px; height: 6px; border: 1px solid var(--muted); border-radius: 50%; }
+#hackathons [data-status='live'] .arena-status-dot { border-color: var(--lime); background: var(--lime); }
+#hackathons [data-status='open'] .arena-status-dot { border-color: var(--purple); }
+#hackathons .arena-ticket { position: relative; display: grid; grid-template-columns: 100px minmax(0, 1fr) 190px; min-height: 132px; overflow: hidden; border: 1px solid var(--border); border-radius: 10px; background: var(--white); box-shadow: 0 2px 3px rgb(17 17 17 / 3%); transition: border-color var(--motion-normal), box-shadow var(--motion-normal); }
+#hackathons .arena-ticket:first-child { border-top: 3px solid var(--purple); }
+#hackathons .arena-ticket::before, #hackathons .arena-ticket::after { content: ''; position: absolute; z-index: 1; top: calc(50% - 7px); width: 30px; height: 40px; border: 1px solid var(--border); border-radius: 50%; background: var(--bg); transition: border-color var(--motion-normal); pointer-events: none; }
+#hackathons .arena-ticket::before { left: -10px; top: 50%; transform: translateY(-50%); }
+#hackathons .arena-ticket::after { right: -10px; top: 50%; transform: translateY(-50%); }
+#hackathons .arena-ticket:hover, #hackathons .arena-ticket:focus-within { border-color: var(--purple); box-shadow: 0 4px 16px rgb(17 17 17 / 3%); }
+#hackathons .arena-ticket:hover::before, #hackathons .arena-ticket:hover::after, #hackathons .arena-ticket:focus-within::before, #hackathons .arena-ticket:focus-within::after { border-color: var(--purple); }
+#hackathons .arena-ticket-stub { display: flex; align-items: center; justify-content: center; border-right: 1px dashed var(--border); background: var(--purple-soft); }
+#hackathons .arena-ticket-number { font-family: var(--font-label); font-size: 23px; line-height: 1; letter-spacing: -.05em; color: var(--ink); }
+#hackathons .arena-ticket-copy { align-self: center; padding: 24px 26px; }
+#hackathons .arena-ticket-copy .arena-category { margin-bottom: 8px; }
+#hackathons .arena-ticket-action { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 12px; margin-block: 14px; border-left: 1px dashed var(--border); padding-inline: 30px; }
+#hackathons .arena-ticket-status { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 4px; padding: 3px 7px; font-family: var(--font-label); font-size: 10px; line-height: 1.5; letter-spacing: .05em; color: var(--muted); }
+#hackathons [data-status='live'] .arena-ticket-status { border-color: transparent; padding-left: 0; color: var(--ink); }
+#hackathons [data-status='open'] .arena-ticket-status { border-color: var(--purple); color: var(--purple); }
+#hackathons .arena-explore { display: inline-flex; min-height: 36px; align-items: center; gap: 17px; font-size: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; transition: color var(--motion-fast); }
+#hackathons .arena-explore:hover { color: var(--purple); }
+#hackathons .arena-explore > span { color: var(--purple); }
+#hackathons .arena-calendar { position: relative; display: grid; gap: 18px; }
+#hackathons .arena-calendar::before { content: ''; position: absolute; top: 68px; bottom: 68px; left: 25px; width: 1px; background: color-mix(in srgb, var(--purple) 45%, var(--border)); }
+#hackathons .arena-calendar-event { position: relative; display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 22px; }
+#hackathons .arena-calendar-marker { position: relative; display: flex; align-items: center; justify-content: center; align-self: center; color: var(--muted); }
+#hackathons .arena-calendar-marker svg { display: block; width: 46px; height: 58px; }
+#hackathons [data-status='live'] .arena-calendar-marker, #hackathons [data-status='open'] .arena-calendar-marker { color: var(--purple); }
+#hackathons [data-status='live'] .arena-calendar-pin-dot { fill: var(--lime); }
+#hackathons .arena-calendar-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 90px 110px; min-height: 136px; align-items: center; gap: 22px; border: 1px solid var(--border); border-radius: 9px; padding: 24px; background: var(--white); transition: border-color var(--motion-normal); }
+#hackathons .arena-calendar-card:hover, #hackathons .arena-calendar-card:focus-within { border-color: color-mix(in srgb, var(--purple) 50%, var(--border)); }
+#hackathons .arena-calendar-description { border-left: 1px solid var(--border); padding-left: 22px; font-size: 13px; line-height: 1.7; color: var(--muted); }
+#hackathons .arena-calendar-status .arena-status { white-space: nowrap; border: 1px solid var(--border); border-radius: 5px; padding: 4px 7px; font-size: 9px; }
+#hackathons [data-status='live'] .arena-calendar-status .arena-status { border-color: transparent; color: var(--ink); }
+#hackathons [data-status='open'] .arena-calendar-status .arena-status { border-color: var(--purple); color: var(--purple); }
+#hackathons .arena-calendar-link { display: inline-flex; min-height: 40px; align-items: center; justify-content: flex-end; gap: 10px; border-left: 1px solid var(--border); padding-left: 14px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+#hackathons .arena-calendar-arrow { display: flex; width: 36px; height: 36px; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 50%; color: var(--purple); font-size: 17px; transition: background-color var(--motion-fast), border-color var(--motion-fast); }
+#hackathons .arena-calendar-link:hover .arena-calendar-arrow { background: var(--lime); border-color: var(--lime); color: var(--ink); }
+#hackathons .arena-preview-tab { display: inline-flex; min-height: 40px; align-items: center; border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-family: var(--font-label); font-size: 10px; }
+@media (min-width: 640px) and (max-width: 1099px) {
+  #hackathons .arena-calendar-card { grid-template-columns: minmax(0, 1fr) auto; gap: 14px 24px; }
+  #hackathons .arena-calendar-description { grid-column: 1; grid-row: 2; border-left: 0; padding-left: 0; }
+  #hackathons .arena-calendar-status { grid-column: 2; grid-row: 1; justify-self: end; }
+  #hackathons .arena-calendar-link { grid-column: 2; grid-row: 2; }
+}
+@media (max-width: 639px) {
+  #hackathons .arena-ticket { grid-template-columns: 60px minmax(0, 1fr); }
+  #hackathons .arena-ticket-stub { grid-row: span 2; }
+  #hackathons .arena-ticket-number { font-size: 19px; }
+  #hackathons .arena-ticket-copy { padding: 20px 18px 12px; }
+  #hackathons .arena-ticket-action { grid-column: 2; flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; margin: 0; border-left: 0; padding: 0 18px 20px; }
+  #hackathons .arena-calendar-event { grid-template-columns: 32px minmax(0, 1fr); gap: 10px; }
+  #hackathons .arena-calendar-marker svg { width: 32px; height: 42px; }
+  #hackathons .arena-calendar-marker { align-self: start; margin-top: 22px; }
+  #hackathons .arena-calendar::before { left: 16px; top: 42px; bottom: 0; }
+  #hackathons .arena-calendar-card { grid-template-columns: minmax(0, 1fr); gap: 15px; padding: 20px 16px; }
+  #hackathons .arena-calendar-description { border-left: 0; padding-left: 0; }
+  #hackathons .arena-calendar-status { grid-column: 1; grid-row: 3; justify-self: start; align-self: center; }
+  #hackathons .arena-calendar-link { grid-column: 1; grid-row: 3; justify-self: end; border-left: 0; padding-left: 0; gap: 7px; }
+  #hackathons .arena-calendar-arrow { width: 32px; height: 32px; }
+}
+
+/* --- GREAT IDEAS NEED BUILDERS (verbatim, source index.css 1107-1137) --- */
+#mission .mission-section { position: relative; padding-block: var(--section-space); background: var(--bg); }
+#mission .mission-layout { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 64px); align-items: center; }
+#mission .mission-copy { position: relative; z-index: 1; }
+#mission .mission-copy > .eyebrow { font-size: 10px; letter-spacing: .08em; margin-bottom: 34px; }
+#mission .mission-heading { font-size: clamp(46px, 5.5vw, 84px); font-weight: 900; line-height: .98; letter-spacing: -.065em; text-transform: uppercase; }
+#mission .mission-heading > span { display: block; }
+#mission .mission-heading > span:first-child { white-space: nowrap; }
+#mission .mission-heading em { font-style: normal; }
+#mission .mission-builders { position: relative; width: fit-content; }
+#mission .mission-builders > svg { display: block; width: 100%; height: 12px; margin-top: 7px; overflow: visible; }
+#mission .mission-builders path { fill: none; stroke: var(--lime); stroke-width: 7; stroke-linecap: round; }
+#mission .mission-description { max-width: 420px; margin-top: 32px; font-size: 15px; line-height: 1.8; color: var(--muted); }
+#mission .mission-canvas { position: relative; isolation: isolate; min-width: 0; }
+#mission .mission-canvas::before { content: ''; position: absolute; z-index: -1; inset: 0 -4%; background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px); background-size: 32px 32px; mask-image: radial-gradient(ellipse at center, rgb(0 0 0 / 45%) 10%, transparent 70%); pointer-events: none; }
+#mission .mission-art { display: block; width: 100%; height: auto; overflow: visible; }
+#mission .mission-connections { stroke-width: 2; }
+@media (min-width: 900px) and (max-width: 1100px) {
+  #mission .mission-heading { font-size: 5.2vw; }
+  #mission .mission-layout { gap: 24px; }
+}
+@media (max-width: 899px) {
+  #mission .mission-layout { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  #mission .mission-heading { font-size: clamp(46px, 9vw, 76px); }
+  #mission .mission-description { max-width: 480px; font-size: 14px; margin-top: 26px; }
+  #mission .mission-canvas { width: min(100%, 500px); justify-self: center; }
+}
+@media (max-width: 420px) {
+  #mission .mission-heading { font-size: clamp(36px, 10.8vw, 46px); }
+  #mission .mission-copy > .eyebrow { margin-bottom: 26px; }
+  #mission .mission-builders > svg { height: 9px; }
+}
