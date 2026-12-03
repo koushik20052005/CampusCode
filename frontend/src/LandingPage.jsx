@@ -100,15 +100,32 @@ export default function LandingPage() {
   // Smooth anchor scrolling + header offset apply only while the landing
   // is mounted, so they never leak into the panels or auth pages.
   // The landing CSS itself is scoped under .cc-landing for the same reason.
+  // Also restores document scrolling while the landing is mounted: the
+  // student panel CSS sets `html, body { overflow: hidden }` globally
+  // (its dashboard manages its own scroll containers), and the old
+  // LandingPage.css "FINAL SCROLL FIX" that used to override it is no
+  // longer imported after the merge — so without this, wheel/keyboard
+  // scrolling is dead on the landing page at desktop widths (the panel's
+  // own `overflow: auto` override only exists inside a max-width:780px
+  // media query, which is why mobile still scrolled). Inline style beats
+  // the panel's non-!important rule; cleanup restores it on unmount so
+  // the panels keep their overflow:hidden behaviour.
   useEffect(() => {
     const el = document.documentElement;
+    const body = document.body;
     const prevBehavior = el.style.scrollBehavior;
     const prevPadding = el.style.scrollPaddingTop;
+    const prevElOverflowY = el.style.overflowY;
+    const prevBodyOverflowY = body.style.overflowY;
     el.style.scrollBehavior = "smooth";
     el.style.scrollPaddingTop = "100px";
+    el.style.overflowY = "auto";
+    body.style.overflowY = "auto";
     return () => {
       el.style.scrollBehavior = prevBehavior;
       el.style.scrollPaddingTop = prevPadding;
+      el.style.overflowY = prevElOverflowY;
+      body.style.overflowY = prevBodyOverflowY;
     };
   }, []);
 
