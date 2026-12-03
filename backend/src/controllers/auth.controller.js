@@ -84,6 +84,7 @@ export const register = async (req, res) => {
       password,
       role = "STUDENT",
       age_confirmed,
+      college_name,
     } = req.body;
 
     if (!name || !email || !password) {
@@ -158,7 +159,7 @@ export const register = async (req, res) => {
       v6.10 — email must be verified before the account is created.
       The frontend sends a 6-digit OTP and calls /auth/verify-otp first;
       this guard stops anyone skipping the UI and posting here directly.
-      Master OTPs count as verified (they're audit-logged in email_otps).
+      Verification always goes through the email_otps table.
     */
     const verified = await hasVerified(normalizedEmail, "register", 30);
     if (!verified) {
@@ -172,17 +173,23 @@ export const register = async (req, res) => {
     const passwordHash =
       await bcrypt.hash(password, 12);
 
+    // College name (optional, shown on the profile). Same 200-char
+    // limit as the profile endpoint.
+    const cleanCollege =
+      typeof college_name === "string" ? college_name.trim().slice(0, 200) : null;
+
     const result = await pool.query(
       `
       INSERT INTO users
-      (name, email, password_hash, role, campus_code_id, age_confirmed, age_confirmed_at)
-      VALUES ($1, $2, $3, $4, $5, $6, $7)
+      (name, email, password_hash, role, campus_code_id, age_confirmed, age_confirmed_at, college_name)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
       RETURNING
         id,
         name,
         email,
         role,
         campus_code_id,
+        college_name,
         is_active,
         created_at
       `,
@@ -194,6 +201,7 @@ export const register = async (req, res) => {
         generateCampusCodeId(),
         true,
         new Date(),
+        cleanCollege,
       ]
     );
 
@@ -368,19 +376,44 @@ export const login = async (req, res) => {
     }
 
     /*
-      Login OTP removed — students log in with password + captcha only
-      (captcha is verified at pre-login for all roles). The old
-      hasVerified("login") guard is gone, so a fresh registration no
-      longer blocks the first login behind the 5-minute OTP window.
+      Login OTP removed — students log in with password + captcha only.
+      The old hasVerified("login") guard is gone, so a fresh
+      registration no longer blocks the first login behind the
+      5-minute OTP window.
     */
+
+    /*
+      v6.20 — CAPTCHA verified here (single-use) for ALL roles, so a
+      direct POST /login cannot bypass the bot guard that pre-login
+      enforces. Checked after the password, so a wrong password does
+      not consume the captcha.
+    */
+    const captchaOk = await verifyCaptcha(req.body?.captchaId, req.body?.captchaText);
+    if (!captchaOk) {
+      return res.status(400).json({
+        success: false,
+        message: "Captcha did not match. Try again.",
+        captchaFailed: true,
+      });
+    }
 
     /*
       v6.13 — staff 2FA: 8-digit key set by admin. Verified here so a
       stolen password alone is useless. Wrong keys also feed the
       brute-force lockout via recordFailedAttempt below.
+      v6.20 — a missing key is NOT a failed attempt: password + captcha
+      already passed, so the frontend shows the 2FA card and resubmits
+      with the key. Only a wrong key counts toward the lockout.
     */
     if (user.role !== "STUDENT" && user.tfa_key_hash) {
       const tfaKey = String(req.body?.tfaKey || "").trim();
+      if (!tfaKey) {
+        return res.status(401).json({
+          success: false,
+          message: "Two-factor authentication required.",
+          requiresTfa: true,
+        });
+      }
       if (!verifyTfaKey(tfaKey, user.tfa_key_hash)) {
         const nowLocked = await recordFailedAttempt(normalizedEmail);
         if (nowLocked) {

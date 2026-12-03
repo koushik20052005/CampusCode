@@ -62,7 +62,7 @@ export async function sendOtp(req, res) {
         ? "OTP sent to your email. It expires in 5 minutes."
         : devMode
           ? "Mail not configured — dev mode returned the OTP below."
-          : "Could not send email right now. Try a master OTP or try again later.",
+          : "Could not send email right now. Try again later.",
       delivered: result.sent,
       ...(devMode ? { dev_otp: otp } : {}),
     });
@@ -93,7 +93,6 @@ export async function verifyOtpHandler(req, res) {
     return res.status(200).json({
       success: true,
       message: "Email verified.",
-      master: Boolean(result.master),
     });
   } catch (err) {
     console.error("[auth] verify-otp error:", err.message);

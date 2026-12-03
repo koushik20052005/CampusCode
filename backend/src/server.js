@@ -198,16 +198,21 @@ app.use(
         process.env.CLIENT_URL ||
         "http://localhost:5173";
 
-      // Allow: the configured frontend, local dev, and any
-      // *.vercel.app deployment (production + previews).
-      // Requests without an Origin header (curl, Postman,
-      // server-to-server) are also allowed.
-      if (
-        !origin ||
-        origin === clientUrl ||
-        /\.vercel\.app$/.test(origin) ||
-        origin.startsWith("http://localhost:")
-      ) {
+      // Explicit allowlist only — no wildcard origins. Any
+      // *.vercel.app preview is NOT allowed; production runs on
+      // campuscode.co.in. Requests without an Origin header (curl,
+      // Postman, server-to-server) are also allowed.
+      const ALLOWED_ORIGINS = new Set(
+        [
+          clientUrl,
+          "https://www.campuscode.co.in",
+          "https://campuscode.co.in",
+          "https://campus-code-ten.vercel.app",
+          "http://localhost:5173",
+          "http://localhost:3000",
+        ].filter(Boolean)
+      );
+      if (!origin || ALLOWED_ORIGINS.has(origin)) {
         return callback(null, true);
       }
       return callback(

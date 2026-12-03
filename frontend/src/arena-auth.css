@@ -1,0 +1,256 @@
+/* ------------------------------------------------------------------ */
+/* Arena login/signup theme — ported from the user's design file         */
+/* ~/workspace/user/files/campuscode-arena-login.html                    */
+/*                                                                      */
+/* Component rules below are copied VERBATIM from that file's <style>    */
+/* block, only scoped under .arena-auth so they cannot collide with      */
+/* the clone's own classes. Three classes were renamed to avoid          */
+/* collisions with existing clone classes: .wrap -> .arena-wrap,         */
+/* .eyebrow -> .arena-eyebrow, .barcode -> .arena-barcode.               */
+/* The design's own header/footer are NOT used here — the auth pages    */
+/* keep the site header (SiteHeader) and site footer (R4Footer).         */
+/* Fonts: Archivo (body/headings) + Space Mono (labels/mono), loaded     */
+/* from Google Fonts in index.html.                                      */
+/* ------------------------------------------------------------------ */
+
+.arena-auth {
+  --bg:#ffffff; --ink:#0b0b0b; --ink-soft:#55554f; --line:#e7e7e0;
+  --lime:#b8f135; --lime-deep:#8fce12; --violet:#6c4cf1; --error:#c22727;
+  --panel-bg:#f2f2ec; --field-line:#cfcfc6; --tab-line:#e2e2da;
+}
+.arena-auth button, .arena-auth input {font-family:inherit}
+.arena-auth button, .arena-auth [role="button"], .arena-auth input:not([type="checkbox"]) {min-height:2.75rem}
+.arena-auth .arena-wrap {width:min(1120px,100% - 2.5rem);margin-inline:auto}
+@media (prefers-reduced-motion: reduce) {
+.arena-auth .view.on, .arena-auth .success.on {animation:none !important}
+}
+.arena-auth .bgfx {position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(680px 340px at 50% -90px, rgba(184,241,53,.38), rgba(184,241,53,0) 70%),var(--bg)}
+.arena-auth .bgfx::before {content:"";position:absolute;inset:0;background-image:repeating-linear-gradient(45deg, rgba(11,11,11,.05) 0 1px, transparent 1px 44px),repeating-linear-gradient(-45deg, rgba(11,11,11,.05) 0 1px, transparent 1px 44px);-webkit-mask-image:linear-gradient(to bottom, black 55%, transparent 98%);mask-image:linear-gradient(to bottom, black 55%, transparent 98%)}
+.arena-auth main {flex:1;display:flex;flex-direction:column;justify-content:center;padding:2.2rem 0 2.6rem}
+.arena-auth .intro {display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;font-family:"Space Mono",monospace;font-size:.7rem;letter-spacing:.14em;margin-bottom:1.1rem}
+.arena-auth .intro .lbl {color:var(--ink-soft)}
+.arena-auth .auth-card {display:grid;grid-template-columns:1fr 1fr;border-radius:26px;overflow:hidden;border:1px solid var(--line);box-shadow:0 24px 60px rgba(11,11,11,.10),0 4px 14px rgba(11,11,11,.06);background:#fff}
+.arena-auth .panel {background:var(--panel-bg);display:flex;flex-direction:column;padding:2rem 2rem 0;position:relative;overflow:hidden;background-image:repeating-linear-gradient(45deg, rgba(11,11,11,.05) 0 1px, transparent 1px 40px),repeating-linear-gradient(-45deg, rgba(11,11,11,.05) 0 1px, transparent 1px 40px)}
+.arena-auth .panel-headline {font-weight:600;letter-spacing:-.015em;text-transform:uppercase;font-size:clamp(2.4rem,4.6vw,3.4rem);line-height:1.04;margin:0;max-width:14ch}
+.arena-auth .panel-headline .ol {color:transparent;-webkit-text-stroke:1.1px #7c7c74;transition:color .45s ease,-webkit-text-stroke-color .45s ease}
+@media (hover:hover) { .arena-auth .panel-headline .ol:hover {color:var(--violet);-webkit-text-stroke-color:var(--violet)} }
+.arena-auth .panel-badge {align-self:flex-start;margin-top:1.15rem;font-family:"Space Mono",monospace;font-size:.62rem;letter-spacing:.16em;background:#fffdf4;color:#7a5a1e;border:1px solid rgba(11,11,11,.14);border-radius:999px;padding:.45rem .8rem;transform:rotate(-3deg);box-shadow:0 4px 10px rgba(11,11,11,.08)}
+.arena-auth .panel-img {margin-top:auto;padding-top:1.5rem}
+.arena-auth .panel-img img {display:block;width:100%;height:320px;object-fit:cover;object-position:center 22%;border-radius:16px 16px 0 0}
+.arena-auth .panel-foot {font-family:"Space Mono",monospace;font-size:.64rem;letter-spacing:.14em;padding:.85rem 0 1.05rem;opacity:.75}
+.arena-auth .formside {padding:2rem 2rem 2.1rem;display:flex;flex-direction:column}
+.arena-auth .arena-eyebrow {font-family:"Space Mono",monospace;font-size:.64rem;letter-spacing:.2em;color:var(--ink-soft)}
+.arena-auth .view {display:none}
+.arena-auth .view.on {display:block;animation:arena-rise .25s ease both}
+@keyframes arena-rise {from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+.arena-auth h2.form-title {font-weight:600;letter-spacing:-.01em;text-transform:uppercase;font-size:1.55rem;margin:0;line-height:1.1}
+.arena-auth .lede {margin:.55rem 0 0;color:var(--ink-soft);font-size:.94rem;line-height:1.55}
+.arena-auth form {margin-top:1.25rem}
+.arena-auth .grid2 {display:grid;grid-template-columns:1fr 1fr;gap:.85rem;margin-bottom:.85rem}
+.arena-auth .field {margin-bottom:.85rem}
+.arena-auth .grid2 .field {margin-bottom:0}
+.arena-auth .field label {display:block;font-family:"Space Mono",monospace;font-size:.64rem;letter-spacing:.13em;margin-bottom:.38rem;text-transform:uppercase}
+.arena-auth .control {position:relative}
+.arena-auth .control input {width:100%;border:1px solid var(--field-line);border-radius:12px;padding:.7rem 2.8rem .7rem .9rem;font-size:1rem;background:transparent;color:var(--ink);outline:none}
+.arena-auth .control input::placeholder {opacity:.45}
+.arena-auth .control input:focus {outline:2px solid var(--violet);outline-offset:1px;border-color:transparent}
+.arena-auth .control input.invalid {border-color:var(--error)}
+.arena-auth .eye {position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;min-height:40px;border:0;background:transparent;color:inherit;opacity:.55;cursor:pointer;display:grid;place-items:center;border-radius:9px}
+.arena-auth .eye:hover {opacity:1}
+.arena-auth .eye svg {width:19px;height:19px}
+.arena-auth .err {display:none;margin-top:.32rem;font-size:.79rem;font-weight:500;color:var(--error)}
+.arena-auth .err.show {display:block}
+.arena-auth .row-between {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:.05rem 0 1rem;font-size:.8rem}
+.arena-auth .row-between .note {color:var(--ink-soft)}
+.arena-auth .link {color:var(--violet);text-decoration:none;padding:6px 2px;font-family:"Space Mono",monospace;font-size:.7rem;letter-spacing:.03em}
+.arena-auth .link:hover {text-decoration:underline}
+.arena-auth .strength {margin-top:.45rem;display:none}
+.arena-auth .strength.show {display:block}
+.arena-auth .strength .bar {height:5px;border-radius:99px;background:var(--tab-line);overflow:hidden}
+.arena-auth .strength .fill {height:100%;width:0%;border-radius:99px;transition:width .25s,background .25s}
+.arena-auth .strength .lbl {margin-top:.32rem;font-size:.73rem;color:var(--ink-soft)}
+.arena-auth .btn {font-size:.9rem;font-weight:600;letter-spacing:.01em;border-radius:999px;padding:.8rem 1.3rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.45rem;border:1px solid transparent;min-height:3rem;width:100%}
+.arena-auth .btn:active {transform:scale(.99)}
+.arena-auth .btn-main {background:var(--ink);color:#fff}
+.arena-auth .btn-alt {background:var(--lime);color:var(--ink)}
+.arena-auth .btn-ghost {background:transparent;border-color:var(--field-line);color:var(--ink)}
+.arena-auth .terms {margin:.85rem 0 0;font-size:.77rem;color:var(--ink-soft);line-height:1.55;text-align:center}
+.arena-auth .terms a {color:var(--violet);font-weight:600;text-decoration:none}
+.arena-auth .divider {border:0;border-top:1px solid var(--tab-line);margin:1.15rem 0 0}
+.arena-auth .alt-row {display:flex;align-items:center;justify-content:space-between;gap:.8rem;margin-top:.95rem;font-size:.8rem;color:var(--ink-soft);flex-wrap:wrap}
+.arena-auth .alt-row button {width:auto;min-height:2.4rem;padding:.45rem 1rem;font-size:.72rem}
+.arena-auth .success {display:none}
+.arena-auth .success.on {display:block;animation:arena-rise .25s ease both}
+.arena-auth .success h2 {font-weight:600;letter-spacing:-.01em;text-transform:uppercase;font-size:1.55rem;margin:0;line-height:1.1}
+.arena-auth .success .msg {margin:.55rem 0 0;color:var(--ink-soft);font-size:.94rem;line-height:1.55}
+.arena-auth .mini-pass {border:1.5px solid var(--ink);border-radius:16px;padding:1.05rem 1.1rem .95rem;margin-top:1rem}
+.arena-auth .mini-pass .fc-tag {font-family:"Space Mono",monospace;font-size:.6rem;letter-spacing:.18em;color:var(--ink-soft)}
+.arena-auth .mini-pass .fc-big {font-weight:600;letter-spacing:-.01em;text-transform:uppercase;line-height:1.05;font-size:1.55rem;margin-top:.45rem}
+.arena-auth .mini-pass .pname {font-weight:600;font-size:1rem;margin-top:.8rem;text-transform:uppercase;word-break:break-word}
+.arena-auth .mini-pass .pmeta {font-family:"Space Mono",monospace;font-size:.62rem;letter-spacing:.08em;color:var(--ink-soft);margin-top:.28rem;word-break:break-all;line-height:1.6}
+.arena-auth .pass-perf {margin:.9rem -1.1rem .7rem;border-top:2px dashed var(--field-line)}
+.arena-auth .pass-row {display:flex;justify-content:space-between;align-items:flex-end;gap:.6rem}
+.arena-auth .mini-pass .pid {font-family:"Space Mono",monospace;font-size:.95rem;letter-spacing:.06em}
+.arena-auth .arena-barcode {display:flex;gap:2px;align-items:flex-end;height:26px}
+.arena-auth .arena-barcode i {background:var(--ink);width:2px;display:block}
+.arena-auth .copy-row {display:flex;gap:.55rem;margin-top:.95rem}
+.arena-auth .copy-row .btn {flex:1;font-size:.74rem;padding:.65rem .6rem;min-height:2.7rem}
+
+/* Terms checkbox (register form) — a real checkbox + plain label. */
+.arena-auth .terms-check {margin:.2rem 0 1rem}
+.arena-auth .field label.terms-label {display:flex;align-items:flex-start;gap:.6rem;cursor:pointer;font-family:"Archivo",system-ui,sans-serif;font-size:.85rem;font-weight:400;letter-spacing:0;text-transform:none;color:var(--ink-soft);line-height:1.5}
+.arena-auth .terms-label input[type="checkbox"] {flex:0 0 auto;width:18px;height:18px;margin-top:.1rem;accent-color:var(--ink);cursor:pointer}
+.arena-auth .terms-label a {color:var(--violet);font-weight:600;text-decoration:none}
+.arena-auth .terms-label a:hover {text-decoration:underline}
+
+/* OTP step — 6 boxes that rise in one by one, tick pops on verify.
+   The boxes must be able to shrink: inputs carry a default size of 20
+   chars, so without min-width:0 on the grid children + size=1 on the
+   inputs the OTP row would blow the form column wide and crush the
+   left panel. */
+.arena-auth .auth-card > * { min-width: 0; }
+.arena-auth .otp-boxes { display: flex; gap: .6rem; justify-content: space-between; margin: 1.4rem 0 .5rem; min-width: 0; }
+.arena-auth .otp-box {flex:1;min-width:0;height:3.6rem;min-height:3.6rem;text-align:center;font-family:"Space Mono",monospace;font-size:1.5rem;font-weight:700;border:1px solid var(--field-line);border-radius:12px;background:transparent;color:var(--ink);outline:none;animation:arena-otp-in .35s ease both}
+.arena-auth .otp-box:focus {outline:2px solid var(--violet);outline-offset:1px;border-color:transparent}
+.arena-auth .otp-box.filled {border-color:var(--ink)}
+@keyframes arena-otp-in {from{opacity:0;transform:translateY(10px) scale(.94)}to{opacity:1;transform:none}}
+.arena-auth .otp-verify {margin-top:1rem}
+.arena-auth .otp-verify:disabled {opacity:.65;cursor:default}
+.arena-auth .otp-success {display:flex;align-items:center;justify-content:center;gap:.6rem;margin-top:1rem;color:var(--lime-deep);font-weight:600;font-size:.95rem;animation:arena-rise .3s ease both}
+.arena-auth .otp-success .tick {display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--lime-deep);color:#fff;font-size:15px;animation:arena-pop .4s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes arena-pop {from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+.arena-auth .otp-resend {margin-top:1rem;text-align:center;font-size:.8rem;color:var(--ink-soft)}
+.arena-auth .otp-note {margin-top:.6rem;font-size:.8rem;color:var(--lime-deep);text-align:center}
+@media (max-width:880px) {
+.arena-auth .auth-card {grid-template-columns:1fr}
+.arena-auth .panel-img img {height:240px}
+.arena-auth .panel {padding:1.5rem 1.5rem 0}
+.arena-auth .formside {padding:1.6rem 1.5rem 1.7rem}
+}
+@media (max-width:620px) {
+.arena-auth .arena-wrap {width:calc(100% - 2rem)}
+.arena-auth .grid2 {grid-template-columns:1fr}
+.arena-auth .copy-row {flex-direction:column}
+.arena-auth .panel-headline .ol {-webkit-text-stroke-width:1px}
+.arena-auth .otp-boxes {gap:.4rem}
+.arena-auth .otp-box {height:3.2rem;min-height:3.2rem;font-size:1.25rem}
+}
+/* ------------------------------------------------------------------ */
+/* Big-card scale-up (Dec 1): the user said the shrunken card was TOO  */
+/* SMALL — he never wanted a smaller card. The card is big again        */
+/* (~636px on desktop, illustration back to 320px min) and the          */
+/* CONTENT is scaled up to fill it: taller inputs, bigger gaps,         */
+/* taller buttons, more breathing room. The illustration flexes UP      */
+/* (never below 320px, capped at 360px so the people are not cropped    */
+/* away) when the form column is taller (signup). Login has only 2      */
+/* fields, so it gets an extra boost via [data-view="login"] to fill    */
+/* the same big card the 5-field signup fills. Mobile (<=880px) is      */
+/* untouched — the stacked card was already clean there.                */
+/* ------------------------------------------------------------------ */
+@media (min-width: 881px) {
+  .arena-auth .panel-img { flex: 1 1 0; min-height: 344px; margin-top: 0; padding-top: 1.5rem; }
+  .arena-auth .panel-img img { height: 100%; min-height: 320px; max-height: 360px; }
+
+  /* Shared scale-up: both views. (Font sizes for .lede/.btn are in the
+     override block at the end of this file — the clone's global rules
+     force 13px/12px !important, so they need !important to win.) */
+  .arena-auth .formside { padding: 2.5rem 2.5rem; }
+  .arena-auth h2.form-title { font-size: 1.75rem; }
+  .arena-auth .lede { margin-top: .85rem; }
+  .arena-auth form { margin-top: 1.8rem; }
+  .arena-auth .field { margin-bottom: 1.2rem; }
+  .arena-auth .control input { padding: .9rem 2.8rem .9rem .9rem; }
+  .arena-auth .btn { min-height: 3.5rem; padding: 1rem 1.3rem; }
+  .arena-auth .divider { margin-top: 1.5rem; }
+  .arena-auth .alt-row { margin-top: 1.4rem; }
+  .arena-auth .alt-row button { min-height: 3rem; padding: .7rem 1.25rem; }
+  .arena-auth .terms-check { margin: .3rem 0 1.4rem; }
+  .arena-auth .row-between { margin: .3rem 0 1.4rem; }
+
+  /* Login-only boost: 2 fields need more spacing to fill the big card. */
+  .arena-auth [data-view="login"] form { margin-top: 2.4rem; }
+  .arena-auth [data-view="login"] .field { margin-bottom: 1.55rem; }
+  .arena-auth [data-view="login"] .control input { padding: 1.15rem 2.8rem 1.15rem .9rem; }
+  .arena-auth [data-view="login"] .btn { min-height: 4.1rem; }
+  .arena-auth [data-view="login"] .row-between { margin: .4rem 0 2rem; }
+
+  /* OTP boxes a touch bigger on desktop. */
+  .arena-auth .otp-box { height: 4rem; min-height: 4rem; }
+  .arena-auth .otp-boxes { margin: 1.8rem 0 .8rem; }
+}
+
+/* Short views (OTP + success) are vertically centred in the tall card
+   so the space is balanced above and below instead of pooling at the
+   bottom. Login/register stay top-aligned and fill the card. On
+   mobile the form height is content-driven, so this is a no-op there. */
+.arena-auth .view-center { margin-top: auto; margin-bottom: auto; }
+
+/* Auth page root: flex column filling the viewport below the header. */
+.app-shell:has(> .arena-auth) { display: flex; flex-direction: column; min-height: 100svh; }
+.arena-auth {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  font-family: "Archivo", system-ui, sans-serif;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+
+/* ------------------------------------------------------------------ */
+/* Font-size compatibility: the clone's global rules force every <p>    */
+/* to 13px, every <a>/<button>/<input>/<label> to 12px inside           */
+/* .app-shell (styles.css:915-917). These scoped !important rules       */
+/* (specificity 0,3,0 vs the globals' 0,1,1) restore the design's       */
+/* exact sizes on the auth pages.                                        */
+/* ------------------------------------------------------------------ */
+.app-shell .arena-auth .lede,
+.app-shell .arena-auth .msg { font-size: .94rem !important; }
+.app-shell .arena-auth .terms { font-size: .77rem !important; }
+.app-shell .arena-auth .terms a { font-size: .77rem !important; }
+.app-shell .arena-auth .link { font-size: .7rem !important; }
+.app-shell .arena-auth .btn { font-size: .9rem !important; }
+.app-shell .arena-auth .field label.terms-label { font-size: .85rem !important; }
+.app-shell .arena-auth .copy-row .btn { font-size: .74rem !important; }
+.app-shell .arena-auth .alt-row button { font-size: .72rem !important; }
+.app-shell .arena-auth .control input { font-size: 1rem !important; }
+.app-shell .arena-auth .field label { font-size: .64rem !important; }
+/* OTP digits: the base rule sets 1.5rem but the clone's global rule
+   forces every <input> to 12px !important, so the digits were rendering
+   tiny. Restore the design's size (1.25rem on small screens). */
+.app-shell .arena-auth .otp-box { font-size: 1.5rem !important; }
+
+/* Desktop font sizes for the scaled-up card. Same specificity as the
+   compatibility rules above, later in the file so they win. */
+@media (min-width: 881px) {
+  .app-shell .arena-auth .lede { font-size: 1rem !important; }
+  .app-shell .arena-auth .btn { font-size: .95rem !important; }
+}
+@media (max-width: 620px) {
+  .app-shell .arena-auth .otp-box { font-size: 1.25rem !important; }
+}
+
+/* ------------------------------------------------------------------ */
+/* CampusCode real-app additions (Phase 2 wiring). Appended after the  */
+/* verbatim port above — the ported rules are untouched.                */
+/* ------------------------------------------------------------------ */
+
+/* The real app has no .app-shell parent on auth routes, so the card
+   fills the viewport itself. */
+.arena-auth { min-height: 100svh; }
+
+/* Server-side error / info banner (wrong password, lockout, expired
+   OTP, mail failures). Shown above the submit button. */
+.arena-auth .form-error { display: block; margin: 1rem 0 0; padding: .7rem .9rem; border: 1px solid rgba(194, 39, 39, .45); border-radius: 12px; background: rgba(194, 39, 39, .07); color: var(--error); font-size: .85rem; font-weight: 500; line-height: 1.5; }
+.arena-auth .form-note { display: block; margin: 1rem 0 0; padding: .7rem .9rem; border: 1px solid rgba(143, 206, 18, .5); border-radius: 12px; background: rgba(143, 206, 18, .08); color: #5c7a0a; font-size: .85rem; font-weight: 500; line-height: 1.5; }
+
+/* Captcha row: server SVG + refresh button. The code goes in the
+   text input below, reusing the standard .control styles. */
+.arena-auth .captcha-row { display: flex; align-items: stretch; gap: .6rem; }
+.arena-auth .captcha-img { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 3rem; border: 1px solid var(--field-line); border-radius: 12px; background: #f4f4f0; overflow: hidden; }
+.arena-auth .captcha-img svg { display: block; width: 100%; height: 100%; }
+.arena-auth .captcha-refresh { flex: 0 0 auto; width: auto; min-height: 3rem; padding: .5rem .9rem; font-size: .72rem; }
+
+/* Disabled buttons (while a request is in flight). */
+.arena-auth .btn:disabled { opacity: .55; cursor: default; }
+.arena-auth .btn:active:disabled { transform: none; }

@@ -3,11 +3,9 @@
 
    - 6-digit OTP, SHA-256 hashed at rest, 5-minute expiry
    - Max 5 verification attempts per OTP
-   - MASTER OTP fallback: env vars MASTER_OTP_1 / MASTER_OTP_2
-     (8-digit codes). If the mail system is down, a master OTP
-     always verifies — usage is flagged used_master=TRUE for audit.
-     REGISTRATION ONLY: never accepted for password resets.
-     Keep these secret; rotate them periodically.
+   - Verification ALWAYS goes through the email_otps table:
+     there is no master/bypass code path. If mail is down, no
+     OTP verifies — request a new code once mail recovers.
    ========================================================= */
 
 import crypto from "crypto";
@@ -16,20 +14,12 @@ import pool from "../config/db.js";
 const OTP_TTL_MINUTES = 5;
 const MAX_ATTEMPTS = 5;
 
-const MASTER_OTPS = [process.env.MASTER_OTP_1, process.env.MASTER_OTP_2]
-  .filter(Boolean)
-  .map(String);
-
 function hashOtp(otp) {
   return crypto.createHash("sha256").update(String(otp)).digest("hex");
 }
 
 function newOtp() {
   return String(Math.floor(100000 + Math.random() * 900000));
-}
-
-export function isMasterOtp(otp) {
-  return MASTER_OTPS.includes(String(otp).trim());
 }
 
 /* Create + store a fresh OTP for an email/purpose. Invalidates older ones. */
@@ -58,22 +48,10 @@ export async function createOtp(email, purpose = "register") {
   return { otp, expiresAt };
 }
 
-/* Verify an OTP. Returns { ok, reason?, master? }. */
+/* Verify an OTP. Returns { ok, reason? }. */
 export async function verifyOtp(email, otp, purpose = "register") {
   const clean = String(email).trim().toLowerCase();
   const code = String(otp).trim();
-
-  // Master OTP bypass — REGISTRATION ONLY, never for password resets.
-  // Works even when mail is down. Audit-flagged.
-  if (purpose === "register" && isMasterOtp(code)) {
-    await pool.query(
-      `INSERT INTO email_otps (email, otp_hash, purpose, expires_at, used_at, used_master)
-       VALUES ($1, 'master', $2, NOW(), NOW(), TRUE)`,
-      [clean, purpose]
-    ).catch(() => {});
-    console.log(`[otp] master OTP used for ${clean} (${purpose})`);
-    return { ok: true, master: true };
-  }
 
   const { rows } = await pool.query(
     `SELECT * FROM email_otps
