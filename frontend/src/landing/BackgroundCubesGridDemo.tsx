@@ -54,7 +54,7 @@ export default function BackgroundCubesGridDemo() {
         </motion.h1>
         <motion.p
           {...fadeUp(0.48)}
-          className="mt-7 max-w-[650px] text-[clamp(15px,1.35vw,18px)] leading-[1.65] text-pretty text-neutral-500"
+          className="mt-7 max-w-[650px] text-[clamp(13.125px,1.181vw,15.75px)] leading-[1.65] text-pretty text-neutral-500"
         >
           CampusCode is the digital hackathon arena for students who don&apos;t just have ideas. Turn concepts into production software, compete in timed arenas, and ship to the world.
         </motion.p>

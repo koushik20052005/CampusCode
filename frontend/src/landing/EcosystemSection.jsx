@@ -190,9 +190,9 @@ function AtomScene({ energized }) {
             textAnchor="middle"
             fill="#7665ff"
             fontFamily="Inter, ui-sans-serif, system-ui, sans-serif"
-            fontSize="49"
+            fontSize="42.875"
             fontWeight="900"
-            letterSpacing="-3"
+            letterSpacing="-2.625"
           >
             CC
           </text>
@@ -235,13 +235,13 @@ export default function EcosystemSection() {
       className="w-full overflow-hidden border-b border-[var(--line)] bg-[var(--paper)] pt-6 pb-16 md:pt-10 md:pb-24"
     >
       <div className="mx-auto w-full max-w-[var(--wrap,1280px)] px-5 md:px-10">
-        <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--purple)]">
+        <div className="font-mono text-[8.75px] uppercase tracking-[0.14em] text-[var(--purple)]">
           01 / The ecosystem
         </div>
 
         <div className="mt-6 grid grid-cols-1 items-center gap-10 lg:grid-cols-2 lg:gap-14">
           <div className="relative z-10">
-            <h2 className="m-0 text-[clamp(38px,10.5vw,76px)] font-black uppercase leading-[0.92] tracking-[-0.045em] text-[var(--ink)] sm:text-[clamp(48px,6vw,76px)]">
+            <h2 className="m-0 text-[clamp(33.25px,9.188vw,66.5px)] font-black uppercase leading-[0.92] tracking-[-0.045em] text-[var(--ink)] sm:text-[clamp(42px,5.25vw,66.5px)]">
               <span className="block">Where</span>
               <span className="block">Students</span>
               <span className="block">
@@ -259,7 +259,7 @@ export default function EcosystemSection() {
             <p className="mt-6 text-lg font-bold tracking-[-0.025em] text-[var(--ink)] sm:mt-7 sm:text-2xl">
               Big ideas. Connected people.
             </p>
-            <p className="mt-2.5 max-w-[440px] text-[14px] leading-[1.65] text-[var(--muted)] sm:mt-3 sm:text-[15px]">
+            <p className="mt-2.5 max-w-[440px] text-[12.25px] leading-[1.65] text-[var(--muted)] sm:mt-3 sm:text-[13.125px]">
               CampusCode brings students, teams, organizers and hackathons into
               one connected ecosystem.
             </p>

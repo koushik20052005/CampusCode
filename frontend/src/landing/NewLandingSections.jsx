@@ -31,11 +31,11 @@ export function BuildersSection() {
             ref={leftTextRef}
             className="flex-1 flex justify-center lg:justify-start w-full lg:w-auto relative z-10 will-change-transform transition-none"
           >
-            <h2 className="font-inter text-[clamp(34px,3.8vw,52px)] font-normal leading-[1.14] tracking-[-0.01em] text-[#111111] text-center lg:text-left">
+            <h2 className="font-inter text-[clamp(29.75px,3.325vw,45.5px)] font-normal leading-[1.14] tracking-[-0.01em] text-[#111111] text-center lg:text-left">
               Great ideas
               <br />
               need{' '}
-              <span className="font-serif italic font-normal text-[#7665FF] text-[1.06em]">
+              <span className="font-serif italic font-normal text-[#7665FF] text-[0.927em]">
                 builders
               </span>
             </h2>
@@ -51,7 +51,7 @@ export function BuildersSection() {
             ref={rightTextRef}
             className="flex-1 flex justify-center lg:justify-end w-full lg:w-auto relative z-10 will-change-transform transition-none"
           >
-            <div className="flex flex-col justify-center space-y-3.5 font-inter text-[clamp(20px,2.2vw,30px)] font-normal text-[#111111] text-center lg:text-left">
+            <div className="flex flex-col justify-center space-y-3.5 font-inter text-[clamp(17.5px,1.925vw,26.25px)] font-normal text-[#111111] text-center lg:text-left">
               <div>
                 Build with{' '}
                 <span className="font-semibold text-[#7665FF]">developers.</span>

@@ -56,7 +56,7 @@ function ParticleWordmark() {
       offscreen.height = height;
       const octx = offscreen.getContext('2d');
 
-      const fontSize = Math.min(width * 0.165, height * 0.82);
+      const fontSize = Math.min(width * 0.165, height * 0.82) * 0.875;
       octx.clearRect(0, 0, width, height);
       octx.fillStyle = '#111111';
       octx.font = `900 ${fontSize}px Inter, ui-sans-serif, system-ui, sans-serif`;

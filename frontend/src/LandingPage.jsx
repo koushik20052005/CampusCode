@@ -5,12 +5,10 @@ import { entranceMotion } from "./landing/lib/motion.js";
 import SiteHeader from "./landing/SiteHeader.jsx";
 import BackgroundCubesGridDemo from "./landing/BackgroundCubesGridDemo.tsx";
 import { BuildersSection, VideoSection } from "./landing/NewLandingSections.jsx";
-import WindingPathSection from "./landing/R2WindingPath.jsx";
 import { MarqueeSection, TracksSection } from "./landing/R3Sections.jsx";
 import EcosystemSection from "./landing/EcosystemSection.jsx";
 import HackathonsSection from "./landing/r5/HackathonsSection.jsx";
 import MissionSection from "./landing/r5/MissionSection.jsx";
-import AboutSection from "./landing/AboutSection.jsx";
 import HowItWorks from "./landing/HowItWorks.jsx";
 import R4Footer from "./landing/R4Footer.jsx";
 import SiteModals from "./landing/SiteModals.jsx";
@@ -18,7 +16,6 @@ import SiteModals from "./landing/SiteModals.jsx";
 // (PostCSS pass over the preview's styles.css) so it cannot restyle the
 // panels or the login/register pages. Component CSS is imported here too.
 import "./landing/landing.css";
-import "./landing/about-section.css";
 import "./landing/how-it-works.css";
 import "./landing/r4-footer.css";
 import "./landing/r5-sections.css";
@@ -129,9 +126,6 @@ export default function LandingPage() {
             <VideoSection />
           </motion.div>
         </div>
-        <motion.div {...entranceMotion(reduceMotion, 2)}>
-          <WindingPathSection />
-        </motion.div>
         <motion.div {...entranceMotion(reduceMotion, 9)}>
           <HowItWorks />
         </motion.div>
@@ -146,9 +140,6 @@ export default function LandingPage() {
         </motion.div>
         <motion.div {...entranceMotion(reduceMotion, 7)}>
           <MissionSection />
-        </motion.div>
-        <motion.div {...entranceMotion(reduceMotion, 8)}>
-          <AboutSection />
         </motion.div>
         <motion.div {...entranceMotion(reduceMotion, 10)}>
           <FinalCtaSection />

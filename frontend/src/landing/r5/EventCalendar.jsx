@@ -1,7 +1,7 @@
 export default function EventCalendar({ events }) {
   return (
     <div>
-      <p className="mb-6 font-mono text-[10px] uppercase tracking-[.1em] text-muted">Explore challenges</p>
+      <p className="mb-6 font-mono text-[8.75px] uppercase tracking-[.1em] text-muted">Explore challenges</p>
       <div className="arena-calendar">
         {events.map(event => (
           <article key={event.title} className="arena-calendar-event" data-status={event.status.toLowerCase()}>
