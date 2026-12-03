@@ -153,6 +153,32 @@ export default function ArenaAuth({ initialMode = 'login' }) {
 
   useEffect(() => { loadCaptcha(); }, []);
 
+  // Auth pages must scroll: StudentPanel.css sets `html, body {
+  // overflow: hidden }` globally (its dashboard manages its own scroll
+  // containers), and the landing page's identical override only lives
+  // while the landing is mounted — it is restored on unmount, so /login
+  // and /signup inherit overflow:hidden and the tall card cannot be
+  // scrolled on desktop (the panel's own `overflow: auto` override only
+  // exists inside a max-width:780px media query, which is why mobile
+  // still scrolled). Same pattern as LandingPage.jsx: inline
+  // overflow-y:auto while mounted, restore on cleanup so the panels
+  // keep their overflow:hidden behaviour. Also reset to the top:
+  // React Router keeps the landing page's scroll offset across
+  // navigation, which is why the card's top arrives cut off.
+  useEffect(() => {
+    const el = document.documentElement;
+    const body = document.body;
+    const prevElOverflowY = el.style.overflowY;
+    const prevBodyOverflowY = body.style.overflowY;
+    el.style.overflowY = 'auto';
+    body.style.overflowY = 'auto';
+    window.scrollTo(0, 0);
+    return () => {
+      el.style.overflowY = prevElOverflowY;
+      body.style.overflowY = prevBodyOverflowY;
+    };
+  }, []);
+
   // Resend countdown (server allows one OTP send per email per 5 min)
   useEffect(() => {
     if (resendIn <= 0) return;

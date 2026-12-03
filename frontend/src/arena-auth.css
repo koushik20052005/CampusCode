@@ -245,10 +245,14 @@
 .arena-auth .form-note { display: block; margin: 1rem 0 0; padding: .7rem .9rem; border: 1px solid rgba(143, 206, 18, .5); border-radius: 12px; background: rgba(143, 206, 18, .08); color: #5c7a0a; font-size: .85rem; font-weight: 500; line-height: 1.5; }
 
 /* Captcha row: server SVG + refresh button. The code goes in the
-   text input below, reusing the standard .control styles. */
+   text input below, reusing the standard .control styles. The SVG is
+   150x50 intrinsic but was stretched to the full form-column width
+   (width:100%) so it rendered ~134px tall on desktop and dominated
+   the form — now the image box is a fixed 4rem (~half) and the SVG
+   scales to fit its height, digits still ~38px tall and readable. */
 .arena-auth .captcha-row { display: flex; align-items: stretch; gap: .6rem; }
-.arena-auth .captcha-img { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 3rem; border: 1px solid var(--field-line); border-radius: 12px; background: #f4f4f0; overflow: hidden; }
-.arena-auth .captcha-img svg { display: block; width: 100%; height: 100%; }
+.arena-auth .captcha-img { flex: 1; display: flex; align-items: center; justify-content: center; height: 4rem; min-height: 4rem; border: 1px solid var(--field-line); border-radius: 12px; background: #f4f4f0; overflow: hidden; }
+.arena-auth .captcha-img svg { display: block; width: auto; height: 100%; max-width: 100%; }
 .arena-auth .captcha-refresh { flex: 0 0 auto; width: auto; min-height: 3rem; padding: .5rem .9rem; font-size: .72rem; }
 
 /* Disabled buttons (while a request is in flight). */
