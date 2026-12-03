@@ -3662,6 +3662,28 @@ export default function AdminPanel({
   user,
   onLogout,
 }) {
+  // Admin panel scrolls via the document (its .admin-main has no
+  // internal scroll container, unlike the student panel which scrolls
+  // inside .student-main). But StudentPanel.css sets `html, body {
+  // overflow: hidden }` globally, and the auth page's identical
+  // override is restored on unmount — so after login the admin panel
+  // inherits overflow:hidden and wheel/keyboard cannot scroll it.
+  // Same mount-effect pattern as LandingPage.jsx / ArenaAuth.jsx:
+  // inline overflow-y:auto while mounted, restore on cleanup.
+  useEffect(() => {
+    const el = document.documentElement;
+    const body = document.body;
+    const prevElOverflowY = el.style.overflowY;
+    const prevBodyOverflowY = body.style.overflowY;
+    el.style.overflowY = 'auto';
+    body.style.overflowY = 'auto';
+    window.scrollTo(0, 0);
+    return () => {
+      el.style.overflowY = prevElOverflowY;
+      body.style.overflowY = prevBodyOverflowY;
+    };
+  }, []);
+
   const go = (next) => {
     navigate?.(next);
     setSidebarOpen?.(false);

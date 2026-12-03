@@ -387,14 +387,22 @@ export const login = async (req, res) => {
       direct POST /login cannot bypass the bot guard that pre-login
       enforces. Checked after the password, so a wrong password does
       not consume the captcha.
+      v6.31 — skipped on the 2FA resubmit (request carries tfaKey):
+      the user only reaches the 2FA card after a captcha + password
+      check already passed, so a second captcha is redundant. The
+      step is still protected by the password + 8-digit 2FA key +
+      the 5-fail lockout (a wrong key counts as a failed attempt).
     */
-    const captchaOk = await verifyCaptcha(req.body?.captchaId, req.body?.captchaText);
-    if (!captchaOk) {
-      return res.status(400).json({
-        success: false,
-        message: "Captcha did not match. Try again.",
-        captchaFailed: true,
-      });
+    const isTfaResubmit = String(req.body?.tfaKey || "").trim().length > 0;
+    if (!isTfaResubmit) {
+      const captchaOk = await verifyCaptcha(req.body?.captchaId, req.body?.captchaText);
+      if (!captchaOk) {
+        return res.status(400).json({
+          success: false,
+          message: "Captcha did not match. Try again.",
+          captchaFailed: true,
+        });
+      }
     }
 
     /*

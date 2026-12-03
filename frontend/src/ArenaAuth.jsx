@@ -15,8 +15,10 @@ import './arena-auth.css';
 /* Wiring (all calls go to the real API, no mock anywhere):             */
 /*  - GET  /auth/captcha        → real SVG captcha (single-use, 5 min)  */
 /*  - POST /auth/login          → { email, password, captchaId,         */
-/*    captchaText, tfaKey? } — captcha is verified inside login();      */
-/*    staff without a key get { requiresTfa: true } and the 2FA card.   */
+/*    captchaText, tfaKey? } — captcha is verified inside login() on    */
+/*    the FIRST call only; the 2FA resubmit sends { email, password,    */
+/*    tfaKey } with NO captcha (staff without a key get                  */
+/*    { requiresTfa: true } and the 2FA card).                          */
 /*  - POST /auth/send-otp       → { email, purpose: "register",         */
 /*    captchaId, captchaText } (real emailed 6-digit code)              */
 /*  - POST /auth/verify-otp     → { email, otp, purpose: "register" }   */
@@ -254,12 +256,14 @@ export default function ArenaAuth({ initialMode = 'login' }) {
 
   /* ---------------- STAFF 2FA ---------------- */
 
+  // 2FA resubmit needs NO captcha: the user only reaches this card
+  // after a captcha + password check already passed, and the backend
+  // skips verifyCaptcha when the request carries a tfaKey.
   const handleTfaSubmit = async (event) => {
     event.preventDefault();
     clearServer();
     const code = tfaKey.replace(/\D/g, '');
     if (code.length !== 8) { setServerError('Enter the 8-digit 2FA key.'); return; }
-    if (captchaText.trim().length !== 5) { setServerError('Enter the 5-digit captcha code above.'); return; }
     if (!pendingCreds) { setServerError('Session expired — sign in again.'); setView('login'); return; }
     try {
       setBusy(true);
@@ -267,11 +271,8 @@ export default function ArenaAuth({ initialMode = 'login' }) {
         email: pendingCreds.email,
         password: pendingCreds.password,
         tfaKey: code,
-        captchaId,
-        captchaText: captchaText.trim(),
       });
       if (!rok) {
-        if (data.captchaFailed) loadCaptcha();
         throw new Error(data.message || 'Incorrect 2FA key.');
       }
       if (!data.token || !data.user) throw new Error('Invalid login response from server.');
@@ -948,7 +949,6 @@ export default function ArenaAuth({ initialMode = 'login' }) {
                       />
                     </div>
                   </div>
-                  {renderCaptchaField('tfa-captcha')}
                   {serverBanner()}
                   <button className="btn btn-main" type="submit" disabled={busy}>
                     {busy ? 'VERIFYING…' : 'VERIFY & LOG IN →'}
