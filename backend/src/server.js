@@ -1,3 +1,14 @@
+import * as Sentry from "@sentry/node";
+import { nodeProfilingIntegration } from "@sentry/profiling-node";
+
+Sentry.init({
+  dsn: "https://3672f9472a5bd6732f5c4c0b8fb65866@o4512541544087552.ingest.us.sentry.io/4512541572792320",
+  integrations: [nodeProfilingIntegration()],
+  tracesSampleRate: 1.0,
+  profileSessionSampleRate: 1.0,
+  profileLifecycle: "trace",
+});
+
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -675,6 +686,14 @@ app.use((req, res) => {
     path: req.originalUrl,
   });
 });
+
+/* =========================================================
+   SENTRY ERROR HANDLER
+   Must be after all routes, before the custom error handler.
+   Captures unhandled errors and sends them to Sentry.
+========================================================= */
+
+Sentry.setupExpressErrorHandler(app);
 
 /* =========================================================
    GLOBAL ERROR HANDLER
