@@ -2,6 +2,7 @@ import pool from "../config/db.js";
 
 import {
   analyzeProjectWithAI,
+  computeContentHash,
 } from "../services/ai.service.js";
 
 
@@ -675,8 +676,29 @@ export async function analyzeRound1Submission(req, res) {
         r1.organizer_note,
         r1.status,
 
+        /* v6.17 — cached-score columns for the determinism
+           cache: a re-analysis of unchanged content returns
+           these stored values without calling Gemini. */
+        r1.ai_score,
+        r1.ai_feedback,
+        r1.ai_recommendation,
+        r1.ai_analyzed_at,
+        r1.ai_content_hash,
+        r1.ai_model_name,
+        r1.novelty_score,
+        r1.relevance_score,
+        r1.innovation_score,
+        r1.technical_score,
+        r1.impact_score,
+        r1.theme_fit_score,
+        r1.feasibility_score,
+        r1.clarity_score,
+        r1.theme_verdict,
+        r1.score_breakdown,
+
         h.title AS hackathon_title,
         h.description AS hackathon_description,
+        h.track AS hackathon_track,
         h.organizer_id,
 
         t.name AS team_name
@@ -744,6 +766,81 @@ export async function analyzeRound1Submission(req, res) {
     }
 
     /* -----------------------------------------------------
+       DETERMINISM CACHE (v6.17)
+       Same submission text -> same stored score, every
+       time. Only changed content is re-scored. The hash
+       covers exactly the text fed to the AI.
+    ----------------------------------------------------- */
+
+    const contentHash = computeContentHash(
+      submission.problem_statement
+    );
+
+    if (
+      submission.ai_score !== null &&
+      submission.ai_score !== undefined &&
+      submission.ai_content_hash === contentHash
+    ) {
+      return res.status(200).json({
+        success: true,
+
+        message:
+          "AI analysis returned from cache (submission unchanged)",
+
+        cached: true,
+
+        analysis: {
+          id: submission.id,
+
+          submission_id: submission.id,
+
+          score: Number(submission.ai_score),
+
+          overall_score: Number(submission.ai_score),
+
+          novelty_score:
+            submission.novelty_score ?? null,
+
+          relevance_score:
+            submission.relevance_score ?? null,
+
+          innovation_score:
+            submission.innovation_score ?? null,
+
+          technical_score:
+            submission.technical_score ?? null,
+
+          impact_score:
+            submission.impact_score ?? null,
+
+          theme_fit_score:
+            submission.theme_fit_score ?? null,
+
+          feasibility_score:
+            submission.feasibility_score ?? null,
+
+          clarity_score:
+            submission.clarity_score ?? null,
+
+          theme_verdict:
+            submission.theme_verdict ?? null,
+
+          feedback:
+            submission.ai_feedback,
+
+          recommendation:
+            submission.ai_recommendation,
+
+          model_name:
+            submission.ai_model_name || "Gemini",
+
+          analyzed_at:
+            submission.ai_analyzed_at,
+        },
+      });
+    }
+
+    /* -----------------------------------------------------
        AI INPUT
     ----------------------------------------------------- */
 
@@ -788,6 +885,11 @@ export async function analyzeRound1Submission(req, res) {
 
       hackathon_description:
         submission.hackathon_description,
+
+      /* v6.17 — event track grounds scoring in the event's
+         actual requirements (see ai.service.js). */
+      hackathon_track:
+        submission.hackathon_track,
     };
 
     /* -----------------------------------------------------
@@ -850,6 +952,11 @@ export async function analyzeRound1Submission(req, res) {
        SAVE AI RESULT
     ----------------------------------------------------- */
 
+    /* v6.17 — write the FULL breakdown + content hash +
+       model, so a later re-analysis of unchanged content
+       can be served from cache. (Previously only the four
+       columns above were written here, while the worker
+       wrote all of them.) */
     const savedResult = await pool.query(
       `
       UPDATE round1_submissions
@@ -859,6 +966,18 @@ export async function analyzeRound1Submission(req, res) {
         ai_feedback = $2,
         ai_recommendation = $3,
         ai_analyzed_at = NOW(),
+        novelty_score = $5,
+        relevance_score = $6,
+        innovation_score = $7,
+        technical_score = $8,
+        impact_score = $9,
+        theme_fit_score = $10,
+        feasibility_score = $11,
+        clarity_score = $12,
+        theme_verdict = $13,
+        score_breakdown = $14,
+        ai_content_hash = $15,
+        ai_model_name = $16,
         updated_at = NOW()
 
       WHERE id = $4
@@ -879,6 +998,21 @@ export async function analyzeRound1Submission(req, res) {
           "REVIEW",
 
         submission.id,
+
+        analysis.novelty_score ?? null,
+        analysis.relevance_score ?? null,
+        analysis.innovation_score ?? null,
+        analysis.technical_score ?? null,
+        analysis.impact_score ?? null,
+        analysis.theme_fit_score ?? null,
+        analysis.feasibility_score ?? null,
+        analysis.clarity_score ?? null,
+        analysis.theme_verdict || null,
+        analysis.breakdown
+          ? JSON.stringify(analysis.breakdown)
+          : null,
+        contentHash,
+        analysis.model_name || "Gemini",
       ]
     );
 
@@ -893,6 +1027,8 @@ export async function analyzeRound1Submission(req, res) {
 
       message:
         "Gemini AI analysis completed successfully",
+
+      cached: false,
 
       analysis: {
         id: saved.id,
@@ -920,6 +1056,18 @@ export async function analyzeRound1Submission(req, res) {
 
         impact_score:
           analysis.impact_score ?? null,
+
+        theme_fit_score:
+          analysis.theme_fit_score ?? null,
+
+        feasibility_score:
+          analysis.feasibility_score ?? null,
+
+        clarity_score:
+          analysis.clarity_score ?? null,
+
+        theme_verdict:
+          analysis.theme_verdict ?? null,
 
         feedback:
           saved.ai_feedback,

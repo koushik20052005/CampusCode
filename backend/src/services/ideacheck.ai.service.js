@@ -1,3 +1,10 @@
+import {
+  nextKeyIndex,
+  getKeyByIndex,
+  reportKeyFailure,
+  reportKeySuccess,
+  geminiKeyCount,
+} from "./geminiKeys.service.js";
 
 const GEMINI_API_BASE =
   "https://generativelanguage.googleapis.com/v1beta";
@@ -218,15 +225,26 @@ async function callGeminiModel(prompt, model) {
     attempt <= MAX_RETRIES_PER_MODEL;
     attempt++
   ) {
+    /* Round-robin key from the pool (GEMINI_API_KEY,
+       GEMINI_API_KEY_2..5, GEMINI_API_KEYS). A null index
+       means every key is cooling down after failures. */
+    const keyIndex = nextKeyIndex();
+    if (keyIndex === null) {
+      throw new Error(
+        "All Gemini API keys are cooling down after failures"
+      );
+    }
+    const apiKey = getKeyByIndex(keyIndex);
+
     try {
       console.log(
-        `IdeaCheck Gemini request: model=${model}, attempt=${
+        `IdeaCheck Gemini request: model=${model}, key#${keyIndex}, attempt=${
           attempt + 1
         }/${MAX_RETRIES_PER_MODEL + 1}`
       );
 
       const response = await fetch(
-        `${GEMINI_API_BASE}/models/${model}:generateContent?key=${process.env.GEMINI_API_KEY}`,
+        `${GEMINI_API_BASE}/models/${model}:generateContent?key=${apiKey}`,
         {
           method: "POST",
 
@@ -316,7 +334,7 @@ async function callGeminiModel(prompt, model) {
         const errorText = await response.text();
 
         console.error(
-          `IDEACHECK GEMINI ERROR [${response.status}] using ${model}:`,
+          `IDEACHECK GEMINI ERROR [${response.status}] using ${model}, key#${keyIndex}:`,
           errorText
         );
 
@@ -324,6 +342,7 @@ async function callGeminiModel(prompt, model) {
           isRetryableStatus(response.status) &&
           attempt < MAX_RETRIES_PER_MODEL
         ) {
+          reportKeyFailure(keyIndex, response.status);
           const delay = RETRY_DELAYS[attempt];
 
           console.log(
@@ -350,7 +369,7 @@ async function callGeminiModel(prompt, model) {
       const data = await response.json();
 
       console.log(
-        `IDEACHECK GEMINI RESPONSE RECEIVED FROM ${model}`
+        `IDEACHECK GEMINI RESPONSE RECEIVED FROM ${model} (key#${keyIndex})`
       );
 
       const outputText =
@@ -373,6 +392,8 @@ async function callGeminiModel(prompt, model) {
         );
       }
 
+      reportKeySuccess(keyIndex);
+
       return {
         outputText,
         model,
@@ -387,6 +408,7 @@ async function callGeminiModel(prompt, model) {
         (!status || isRetryableStatus(status));
 
       if (shouldRetry) {
+        reportKeyFailure(keyIndex, status);
         const delay = RETRY_DELAYS[attempt];
 
         console.log(
@@ -416,7 +438,7 @@ async function callGeminiModel(prompt, model) {
 ========================================================= */
 
 async function callGemini(prompt) {
-  if (!process.env.GEMINI_API_KEY) {
+  if (geminiKeyCount() === 0) {
     throw new Error(
       "GEMINI_API_KEY is not configured"
     );

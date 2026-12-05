@@ -1,5 +1,9 @@
 import pool from "../config/db.js";
 
+import {
+  geminiKeyCount,
+} from "../services/geminiKeys.service.js";
+
 /*
 =========================================================
 CAMPUSCODE - MONITORING CONTROLLER
@@ -60,7 +64,7 @@ export async function getMonitoringHealth(req, res) {
         },
 
         ai: {
-          status: process.env.GEMINI_API_KEY
+          status: geminiKeyCount() > 0
             ? "CONFIGURED"
             : "NOT_CONFIGURED",
         },
@@ -93,7 +97,7 @@ export async function getMonitoringHealth(req, res) {
         },
 
         ai: {
-          status: process.env.GEMINI_API_KEY
+          status: geminiKeyCount() > 0
             ? "CONFIGURED"
             : "NOT_CONFIGURED",
         },

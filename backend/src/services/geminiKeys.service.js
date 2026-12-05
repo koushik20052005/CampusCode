@@ -4,9 +4,18 @@
    v6.16 (Oct 25, 2026) — FirstCommit '26 reliability.
 
    Env:
-     GEMINI_API_KEY   — legacy single key (still supported)
+     GEMINI_API_KEY   — first key (still supported)
+     GEMINI_API_KEY_2, _3, ... — extra keys, one per
+                        Google Cloud project, so each has
+                        its own per-minute quota. Read
+                        until the first gap, so any number
+                        of keys is supported.
      GEMINI_API_KEYS  — comma-separated pool, e.g.
                         key1,key2,key3 (5-10 keys for events)
+
+   All sources are merged (deduplicated) into one pool,
+   in this order: GEMINI_API_KEY, GEMINI_API_KEY_2..N,
+   then GEMINI_API_KEYS entries.
 
    Rules:
    - Keys are tried round-robin. A key that returns a
@@ -28,14 +37,31 @@
 
 const COOLDOWN_MS = 60 * 1000;
 
+/* Numbered extra keys: GEMINI_API_KEY_2, _3, ... Each one
+   should come from its own Google Cloud project so each
+   has its own per-minute quota. Read until the first gap
+   (unset/empty) so the pool is unbounded. */
 function loadKeys() {
   const pooled = String(process.env.GEMINI_API_KEYS || "")
     .split(",")
     .map((k) => k.trim())
     .filter(Boolean);
-  const legacy = String(process.env.GEMINI_API_KEY || "").trim();
-  const keys = [...pooled];
-  if (legacy && !keys.includes(legacy)) keys.push(legacy);
+  const keys = [];
+  const add = (key) => {
+    const trimmed = String(key || "").trim();
+    if (trimmed && !keys.includes(trimmed)) {
+      keys.push(trimmed);
+    }
+  };
+  // First key, then numbered extras in order (until the
+  // first gap), then any comma-separated pool entries.
+  add(process.env.GEMINI_API_KEY);
+  let n = 2;
+  while (String(process.env[`GEMINI_API_KEY_${n}`] || "").trim()) {
+    add(process.env[`GEMINI_API_KEY_${n}`]);
+    n += 1;
+  }
+  for (const key of pooled) add(key);
   return keys;
 }
 

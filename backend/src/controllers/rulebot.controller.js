@@ -1,5 +1,10 @@
 import pool from "../config/db.js";
 
+import {
+  nextKeyIndex,
+  getKeyByIndex,
+} from "../services/geminiKeys.service.js";
+
 // ============================================================
 // GEMINI generateContent API
 // ============================================================
@@ -21,12 +26,23 @@ const DEFAULT_RULES_FILE_PATH =
 // GEMINI CONFIG
 // ============================================================
 
-const getGeminiConfig = () => ({
-  apiKey: process.env.GEMINI_API_KEY,
-  model:
-    process.env.GEMINI_MODEL ||
-    "gemini-3.5-flash",
-});
+/* One key per request, round-robin from the pool
+   (GEMINI_API_KEY, GEMINI_API_KEY_2..5, GEMINI_API_KEYS),
+   so RuleBot traffic also spreads across keys. Returns a
+   null apiKey when the pool is empty or every key is
+   cooling down — the handler's !apiKey check covers it. */
+const getGeminiConfig = () => {
+  const keyIndex = nextKeyIndex();
+  return {
+    apiKey:
+      keyIndex === null
+        ? null
+        : getKeyByIndex(keyIndex),
+    model:
+      process.env.GEMINI_MODEL ||
+      "gemini-3.5-flash",
+  };
+};
 
 // ============================================================
 // DEFAULT RULES

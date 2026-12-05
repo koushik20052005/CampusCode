@@ -1,292 +1,32 @@
 import pool from "../config/db.js";
 
-// ============================================================
-// GEMINI CONFIGURATION
-// ============================================================
+import {
+  analyzeRound2ProjectWithAI,
+  computeContentHash,
+} from "../services/ai.service.js";
 
-const GEMINI_API_URL =
-  "https://generativelanguage.googleapis.com/v1beta/models";
+/* =========================================================
+   v6.17 — the old inline Gemini scoring is REMOVED.
 
-const DEFAULT_MODEL =
-  process.env.GEMINI_MODEL || "gemini-3.6-flash";
+   This controller used to call Gemini directly and ask it
+   to assign 0-100 scores (novelty / relevance / innovation
+   / technical / impact) at temperature 0.2, with a prompt
+   that contained only the hackathon title — no description,
+   no track, no problem statement. Two consequences:
 
-// Same fallback order used by ai.service.js
-const GEMINI_MODELS = [
-  DEFAULT_MODEL,
-  "gemini-3.5-flash-lite",
-  "gemini-2.5-flash-lite",
-];
+   1. The AI judged the PDF in a vacuum, not against the
+      event's actual requirements ("Relevance" had nothing
+      to be relevant to).
+   2. Every re-analysis re-ran the model at temp 0.2 (and
+      could fall back to a different model), so the same
+      submission got a different score each time.
 
-const MAX_RETRIES_PER_MODEL = 2;
-
-const RETRY_DELAYS = [2000, 5000];
-
-// ============================================================
-// WAIT
-// ============================================================
-
-function sleep(ms) {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
-
-// ============================================================
-// RETRYABLE GEMINI STATUS
-// ============================================================
-
-function isRetryableStatus(status) {
-  return (
-    status === 429 ||
-    status === 500 ||
-    status === 502 ||
-    status === 503 ||
-    status === 504
-  );
-}
-
-// ============================================================
-// CALL ONE GEMINI MODEL WITH RETRIES
-// ============================================================
-
-async function callGeminiModel(
-  prompt,
-  model,
-  apiKey
-) {
-  let lastError = null;
-
-  for (
-    let attempt = 0;
-    attempt <= MAX_RETRIES_PER_MODEL;
-    attempt++
-  ) {
-    try {
-      console.log(
-        `Gemini request: model=${model}, attempt=${
-          attempt + 1
-        }/${MAX_RETRIES_PER_MODEL + 1}`
-      );
-
-      const geminiResponse =
-        await fetch(
-          `${GEMINI_API_URL}/${model}:generateContent?key=${apiKey}`,
-          {
-            method: "POST",
-
-            headers: {
-              "Content-Type":
-                "application/json",
-            },
-
-            body: JSON.stringify({
-              contents: [
-                {
-                  role: "user",
-                  parts: [
-                    {
-                      text: prompt,
-                    },
-                  ],
-                },
-              ],
-
-              generationConfig: {
-                temperature: 0.2,
-                responseMimeType:
-                  "application/json",
-              },
-            }),
-          }
-        );
-
-      // ========================================================
-      // GEMINI HTTP ERROR
-      // ========================================================
-
-      if (!geminiResponse.ok) {
-        const errorText =
-          await geminiResponse.text();
-
-        console.error(
-          `GEMINI API ERROR [${geminiResponse.status}] using ${model}:`,
-          errorText
-        );
-
-        if (
-          isRetryableStatus(
-            geminiResponse.status
-          ) &&
-          attempt < MAX_RETRIES_PER_MODEL
-        ) {
-          const delay =
-            RETRY_DELAYS[attempt];
-
-          console.log(
-            `Temporary Gemini error (${geminiResponse.status}). ` +
-              `Retrying ${model} in ${
-                delay / 1000
-              }s...`
-          );
-
-          await sleep(delay);
-
-          continue;
-        }
-
-        const error =
-          new Error(
-            `Gemini API error: ${geminiResponse.status}`
-          );
-
-        error.status =
-          geminiResponse.status;
-
-        error.model = model;
-
-        error.responseBody =
-          errorText;
-
-        throw error;
-      }
-
-      // ========================================================
-      // SUCCESSFUL GEMINI RESPONSE
-      // ========================================================
-
-      const geminiData =
-        await geminiResponse.json();
-
-      console.log(
-        `GEMINI RESPONSE RECEIVED FROM ${model}`
-      );
-
-      const rawText =
-        geminiData
-          ?.candidates?.[0]
-          ?.content?.parts?.[0]
-          ?.text;
-
-      if (!rawText) {
-        console.error(
-          `GEMINI EMPTY RESPONSE FROM ${model}:`,
-          JSON.stringify(
-            geminiData,
-            null,
-            2
-          )
-        );
-
-        throw new Error(
-          `Gemini returned no text output from ${model}`
-        );
-      }
-
-      return {
-        rawText,
-        model,
-      };
-    } catch (error) {
-      lastError = error;
-
-      const status =
-        error?.status;
-
-      const shouldRetry =
-        attempt <
-          MAX_RETRIES_PER_MODEL &&
-        (
-          !status ||
-          isRetryableStatus(status)
-        );
-
-      if (shouldRetry) {
-        const delay =
-          RETRY_DELAYS[attempt];
-
-        console.log(
-          `Gemini request error for ${model}. ` +
-            `Retrying in ${
-              delay / 1000
-            }s...`
-        );
-
-        await sleep(delay);
-
-        continue;
-      }
-
-      break;
-    }
-  }
-
-  throw (
-    lastError ||
-    new Error(
-      `Gemini model ${model} failed`
-    )
-  );
-}
-
-// ============================================================
-// CALL GEMINI WITH MODEL FALLBACK
-// ============================================================
-
-async function callGeminiWithFallback(
-  prompt,
-  apiKey
-) {
-  let lastError = null;
-
-  for (const model of GEMINI_MODELS) {
-    try {
-      console.log(
-        `Trying Gemini model: ${model}`
-      );
-
-      const result =
-        await callGeminiModel(
-          prompt,
-          model,
-          apiKey
-        );
-
-      console.log(
-        `Gemini analysis successful using ${model}`
-      );
-
-      return result;
-    } catch (error) {
-      lastError = error;
-
-      console.error(
-        `Gemini model ${model} failed:`,
-        error.message
-      );
-
-      // Do not switch models for
-      // authentication/configuration errors.
-      if (
-        error.status === 400 ||
-        error.status === 401 ||
-        error.status === 403
-      ) {
-        throw error;
-      }
-
-      console.log(
-        `Switching from ${model} to next Gemini fallback model...`
-      );
-    }
-  }
-
-  throw (
-    lastError ||
-    new Error(
-      "All Gemini models failed"
-    )
-  );
-}
+   Scoring now goes through the shared facts-based path in
+   ai.service.js (temp 0 extraction + deterministic rubric
+   in scoring.service.js), grounded in the event's title +
+   track + description, with a content-hash cache so an
+   unchanged submission returns its stored score.
+========================================================= */
 
 // ============================================================
 // HELPER — CHECK ORGANIZER / ADMIN ACCESS
@@ -688,6 +428,10 @@ export const analyzeRound2Submission =
       // --------------------------------------------------------
       // Get submission + hackathon
       // --------------------------------------------------------
+      // v6.17 — description + track are fetched too: they ARE
+      // the event's problem statement / theme / type, and the
+      // shared scoring path judges the submission against
+      // them (the old code fetched only the title).
 
       const submissionResult =
         await pool.query(
@@ -704,6 +448,8 @@ export const analyzeRound2Submission =
             rs.status,
 
             h.title AS hackathon_title,
+            h.description AS hackathon_description,
+            h.track AS hackathon_track,
             h.organizer_id,
             h.publication_status,
             h.current_round
@@ -769,36 +515,6 @@ export const analyzeRound2Submission =
       }
 
       // --------------------------------------------------------
-      // Gemini configuration
-      // --------------------------------------------------------
-
-      const apiKey =
-        process.env.GEMINI_API_KEY;
-
-      if (!apiKey) {
-        return res.status(500).json({
-          success: false,
-          message:
-            "GEMINI_API_KEY is not configured",
-        });
-      }
-
-      // --------------------------------------------------------
-      // Mark submission UNDER_REVIEW
-      // --------------------------------------------------------
-
-      await pool.query(
-        `
-        UPDATE round2_submissions
-        SET
-          status = 'UNDER_REVIEW',
-          updated_at = NOW()
-        WHERE id = $1
-        `,
-        [submission.id]
-      );
-
-      // --------------------------------------------------------
       // Prepare AI context
       // --------------------------------------------------------
 
@@ -821,188 +537,89 @@ export const analyzeRound2Submission =
             "\n\n[PDF text truncated for AI analysis]"
           : pdfText;
 
-      const prompt = `
-You are an AI evaluation assistant for a student hackathon.
-
-You are analyzing a Round 2 project submission.
-
-Your job is to evaluate the project fairly and provide a recommendation to the human organizer.
-
-IMPORTANT:
-- Do NOT make the final winner decision.
-- The organizer is the final decision-maker.
-- Base the evaluation only on the information provided.
-- Do not invent project features.
-- If information is missing, mention that clearly.
-- Do not evaluate information that is not supplied.
-
-Evaluate these five categories from 0 to 100:
-
-1. Novelty
-2. Relevance
-3. Innovation
-4. Technical Quality
-5. Impact
-
-Then calculate an overall score from 0 to 100.
-
-Recommendation must be exactly ONE of:
-
-SELECT
-REVIEW
-REJECT
-
-Meaning:
-
-SELECT:
-The project appears strong and suitable to proceed based on the available information.
-
-REVIEW:
-The project has potential, but the organizer should manually inspect it carefully.
-
-REJECT:
-The project appears to have major issues based on the available information.
-
-Also provide:
-- strengths
-- weaknesses
-- improvement suggestions
-- detailed evaluation feedback
-
-Return ONLY valid JSON.
-
-Required JSON format:
-
-{
-  "novelty_score": 0,
-  "relevance_score": 0,
-  "innovation_score": 0,
-  "technical_score": 0,
-  "impact_score": 0,
-  "overall_score": 0,
-  "recommendation": "SELECT",
-  "strengths": [],
-  "weaknesses": [],
-  "suggestions": [],
-  "feedback": ""
-}
-
-HACKATHON:
-${submission.hackathon_title}
-
-GITHUB URL:
-${githubUrl}
-
-PROJECT REPORT EXTRACTED FROM PDF:
-${limitedPdfText}
-`;
-
       // --------------------------------------------------------
-      // Call Gemini with retry + fallback
+      // DETERMINISM CACHE (v6.17)
+      // Same PDF text + GitHub URL -> same stored score, every
+      // time. The AI is NOT re-run for unchanged content, so a
+      // re-analysis can no longer return a different score.
+      // Only changed content is re-scored.
       // --------------------------------------------------------
 
-      const {
-        rawText,
-        model,
-      } =
-        await callGeminiWithFallback(
-          prompt,
-          apiKey
-        );
+      const contentHash = computeContentHash(
+        limitedPdfText,
+        githubUrl
+      );
 
-      // --------------------------------------------------------
-      // Parse JSON
-      // --------------------------------------------------------
-
-      let analysis;
-
-      try {
-        analysis = JSON.parse(
-          rawText
-            .replace(
-              /^```json\s*/i,
-              ""
-            )
-            .replace(
-              /\s*```$/i,
-              ""
-            )
-            .trim()
-        );
-      } catch (parseError) {
-        console.error(
-          "Gemini JSON parse error:",
-          parseError
-        );
-
+      const existingResult =
         await pool.query(
           `
-          UPDATE round2_submissions
-          SET
-            status = 'SUBMITTED',
-            updated_at = NOW()
-          WHERE id = $1
+          SELECT *
+          FROM round2_ai_analysis
+          WHERE round2_submission_id = $1
+          LIMIT 1
           `,
           [submission.id]
         );
 
-        return res.status(502).json({
-          success: false,
+      if (
+        existingResult.rows.length > 0 &&
+        existingResult.rows[0]
+          .content_hash === contentHash
+      ) {
+        return res.status(200).json({
+          success: true,
+
           message:
-            "AI returned an invalid JSON response",
+            "Round 2 submission analysis returned from cache (submission unchanged)",
+
+          cached: true,
+
+          submission_id:
+            submission.id,
+
+          analysis:
+            existingResult.rows[0],
         });
       }
 
       // --------------------------------------------------------
-      // Validate scores
+      // Mark submission UNDER_REVIEW
       // --------------------------------------------------------
 
-      const scoreFields = [
-        "novelty_score",
-        "relevance_score",
-        "innovation_score",
-        "technical_score",
-        "impact_score",
-        "overall_score",
-      ];
-
-      for (const field of scoreFields) {
-        const value =
-          Number(
-            analysis[field]
-          );
-
-        if (
-          Number.isNaN(value) ||
-          value < 0 ||
-          value > 100
-        ) {
-          await pool.query(
-            `
-            UPDATE round2_submissions
-            SET
-              status = 'SUBMITTED',
-              updated_at = NOW()
-            WHERE id = $1
-            `,
-            [submission.id]
-          );
-
-          return res.status(502).json({
-            success: false,
-            message:
-              `AI returned an invalid ${field}`,
-            value:
-              analysis[field],
-          });
-        }
-
-        analysis[field] =
-          value;
-      }
+      await pool.query(
+        `
+        UPDATE round2_submissions
+        SET
+          status = 'UNDER_REVIEW',
+          updated_at = NOW()
+        WHERE id = $1
+        `,
+        [submission.id]
+      );
 
       // --------------------------------------------------------
-      // Normalize recommendation
+      // Score via the shared facts-based path (v6.17).
+      // Temp-0 extraction + deterministic rubric, grounded in
+      // the event's title + track + description. The LLM never
+      // assigns a score directly anymore.
+      // --------------------------------------------------------
+
+      const analysis =
+        await analyzeRound2ProjectWithAI({
+          hackathon_title:
+            submission.hackathon_title,
+          hackathon_description:
+            submission.hackathon_description,
+          hackathon_track:
+            submission.hackathon_track,
+          github_url:
+            submission.github_url,
+          pdf_text: limitedPdfText,
+        });
+
+      // --------------------------------------------------------
+      // Normalize recommendation (defensive: the rubric
+      // already returns exactly one of these)
       // --------------------------------------------------------
 
       const allowedRecommendations =
@@ -1030,7 +647,9 @@ ${limitedPdfText}
       }
 
       // --------------------------------------------------------
-      // Build feedback
+      // Build feedback (same shape the worker stores, so the
+      // organizer screen reads manual + automatic analyses
+      // identically)
       // --------------------------------------------------------
 
       const feedback = {
@@ -1062,7 +681,8 @@ ${limitedPdfText}
       };
 
       // --------------------------------------------------------
-      // Save AI analysis
+      // Save AI analysis (incl. algorithmic criteria +
+      // content hash for the determinism cache)
       // --------------------------------------------------------
 
       const analysisResult =
@@ -1079,6 +699,12 @@ ${limitedPdfText}
             recommendation,
             feedback,
             model_name,
+            theme_fit_score,
+            feasibility_score,
+            clarity_score,
+            theme_verdict,
+            score_breakdown,
+            content_hash,
             created_at
           )
           VALUES (
@@ -1092,6 +718,12 @@ ${limitedPdfText}
             $8,
             $9,
             $10,
+            $11,
+            $12,
+            $13,
+            $14,
+            $15,
+            $16,
             NOW()
           )
           ON CONFLICT (round2_submission_id)
@@ -1123,6 +755,24 @@ ${limitedPdfText}
             model_name =
               EXCLUDED.model_name,
 
+            theme_fit_score =
+              EXCLUDED.theme_fit_score,
+
+            feasibility_score =
+              EXCLUDED.feasibility_score,
+
+            clarity_score =
+              EXCLUDED.clarity_score,
+
+            theme_verdict =
+              EXCLUDED.theme_verdict,
+
+            score_breakdown =
+              EXCLUDED.score_breakdown,
+
+            content_hash =
+              EXCLUDED.content_hash,
+
             created_at =
               NOW()
 
@@ -1140,7 +790,17 @@ ${limitedPdfText}
             JSON.stringify(
               feedback
             ),
-            model,
+            analysis.model_name,
+            analysis.theme_fit_score ?? null,
+            analysis.feasibility_score ?? null,
+            analysis.clarity_score ?? null,
+            analysis.theme_verdict || null,
+            analysis.breakdown
+              ? JSON.stringify(
+                  analysis.breakdown
+                )
+              : null,
+            contentHash,
           ]
         );
 
@@ -1168,6 +828,8 @@ ${limitedPdfText}
 
         message:
           "Round 2 submission analyzed successfully",
+
+        cached: false,
 
         submission_id:
           submission.id,

@@ -32,6 +32,8 @@
    Controllers / the worker handle persistence.
 ========================================================= */
 
+import crypto from "node:crypto";
+
 import {
   scoreSubmission,
   legacyProjection,
@@ -44,6 +46,14 @@ import {
   reportKeySuccess,
   geminiKeyCount,
 } from "./geminiKeys.service.js";
+
+import {
+  nextGroqKeyIndex,
+  getGroqKeyByIndex,
+  reportGroqKeyFailure,
+  reportGroqKeySuccess,
+  groqKeyCount,
+} from "./groqKeys.service.js";
 
 const GEMINI_API_BASE =
   "https://generativelanguage.googleapis.com/v1beta";
@@ -66,8 +76,107 @@ const MAX_RETRIES_PER_MODEL = 2;
 const RETRY_DELAYS = [2000, 5000];
 
 /* =========================================================
-   WAIT
+   GROQ FAILOVER (v6.17)
+
+   Groq's OpenAI-compatible chat completions endpoint is
+   the fallback when every Gemini key is exhausted,
+   cooling down, or erroring. Same prompt, same JSON facts
+   shape, same deterministic rubric — only the provider
+   changes. If no Groq key is configured, scoring behaves
+   exactly as before (Gemini only).
 ========================================================= */
+
+const GROQ_API_BASE =
+  "https://api.groq.com/openai/v1";
+
+const DEFAULT_GROQ_MODEL =
+  process.env.GROQ_MODEL || "openai/gpt-oss-120b";
+
+/*
+ * gpt-oss-120b is the primary Groq model: free tier
+ * (30 RPM / 1,000 RPD), supports JSON mode, and was
+ * verified live with both project keys. llama-3.3-70b
+ * is the fallback if the primary is unavailable.
+ */
+const GROQ_MODELS = [
+  DEFAULT_GROQ_MODEL,
+  "llama-3.3-70b-versatile",
+];
+
+/* =========================================================
+   CONTENT HASH — determinism cache key (v6.17)
+
+   SHA-256 of the exact content that was scored. A
+   re-analysis whose hash matches the stored hash returns
+   the stored score without calling the AI at all, so the
+   same submission always gets the same score. Only changed
+   content is re-scored.
+========================================================= */
+
+export function computeContentHash(
+  ...parts
+) {
+  return crypto
+    .createHash("sha256")
+    .update(
+      parts
+        .map((part) =>
+          String(part ?? "")
+        )
+        .join("\n"),
+      "utf8"
+    )
+    .digest("hex");
+}
+
+/* =========================================================
+   EVENT CONTEXT (v6.17)
+
+   The hackathons table has no separate problem_statement /
+   theme / type columns — the event's problem statement and
+   theme live in its description, and its track names the
+   category. Ground every scoring prompt in those three
+   fields so the AI judges the submission AGAINST the
+   event's actual requirements, not in a vacuum.
+========================================================= */
+
+export function buildEventContext({
+  title,
+  description,
+  track,
+}) {
+  const lines = [];
+  if (title) {
+    lines.push(`Event: ${title}`);
+  }
+  if (track) {
+    lines.push(`Track / type: ${track}`);
+  }
+  if (description) {
+    lines.push(
+      `Event problem statement / theme:\n${description}`
+    );
+  }
+  return lines.length > 0
+    ? lines.join("\n")
+    : "Not provided";
+}
+
+/* Theme keywords for the deterministic rubric are drawn
+   from the same event text: title + track + description. */
+export function buildThemeText({
+  title,
+  description,
+  track,
+}) {
+  return [
+    title || "",
+    track || "",
+    description || "",
+  ]
+    .join(" ")
+    .trim();
+}
 
 function sleep(ms) {
   return new Promise((resolve) => {
@@ -200,7 +309,7 @@ function validateFacts(facts) {
    BUILD FACTS-EXTRACTION PROMPT (ROUND 1)
 ========================================================= */
 
-function buildExtractionPrompt(project, themeText) {
+function buildExtractionPrompt(project, themeText, eventContext) {
   return `
 You are the fact-extraction engine for CampusCode,
 a student hackathon platform.
@@ -209,6 +318,12 @@ Your job is ONLY to read a project submission and extract
 structured facts. You do NOT score, rank, or recommend.
 A deterministic algorithm scores the project from the
 facts you return.
+
+EVENT REQUIREMENTS — the submission must be judged
+AGAINST this event. A submission that ignores the event's
+problem statement or track is off-theme, no matter how
+polished it is:
+${eventContext || themeText || "Not provided"}
 
 HACKATHON THEME (the problem space this event is about):
 ${themeText || "Not provided"}
@@ -246,8 +361,11 @@ EXTRACT, DO NOT JUDGE:
   the team says they solve (their words, condensed).
 - features: every concrete feature the submission mentions.
 - technologies: every technology named.
-- theme_keywords_present: words from the hackathon theme
-  that actually appear in the submission text.
+- theme_keywords_present: words from the EVENT
+  REQUIREMENTS above that actually appear in the
+  submission text. Only words from the event's problem
+  statement / theme / track count — do not list generic
+  words.
 - demo_evidence: whether a GitHub URL / live demo URL was
   actually provided (true/false, from the fields above).
 - claimed_novelty: what the team claims is new or different
@@ -292,6 +410,7 @@ Required JSON format:
 function buildRound2ExtractionPrompt({
   hackathonTitle,
   themeText,
+  eventContext,
   githubUrl,
   pdfText,
 }) {
@@ -303,6 +422,12 @@ Your job is ONLY to read a Round 2 project report and
 extract structured facts. You do NOT score, rank, or
 recommend. A deterministic algorithm scores the project
 from the facts you return.
+
+EVENT REQUIREMENTS — the submission must be judged
+AGAINST this event. A submission that ignores the event's
+problem statement or track is off-theme, no matter how
+polished it is:
+${eventContext || themeText || "Not provided"}
 
 HACKATHON:
 ${hackathonTitle || "Not provided"}
@@ -322,8 +447,10 @@ EXTRACT, DO NOT JUDGE:
   the team says they solve.
 - features: every concrete feature the report mentions.
 - technologies: every technology named.
-- theme_keywords_present: words from the hackathon theme
-  that actually appear in the report text.
+- theme_keywords_present: words from the EVENT
+  REQUIREMENTS above that actually appear in the report
+  text. Only words from the event's problem statement /
+  theme / track count — do not list generic words.
 - demo_evidence: github_provided = whether a GitHub URL
   was provided above; demo_provided = whether the report
   mentions a working live demo link.
@@ -570,6 +697,251 @@ async function callGemini(prompt) {
 }
 
 /* =========================================================
+   CALL ONE GROQ MODEL (key pool + rotation)
+========================================================= */
+
+async function callGroqModel(prompt, model) {
+  let lastError = null;
+
+  for (
+    let attempt = 0;
+    attempt <= MAX_RETRIES_PER_MODEL;
+    attempt++
+  ) {
+    const keyIndex = nextGroqKeyIndex();
+    if (keyIndex === null) {
+      throw new Error(
+        "All Groq API keys are cooling down after failures"
+      );
+    }
+    const apiKey = getGroqKeyByIndex(keyIndex);
+
+    try {
+      console.log(
+        `Groq request: model=${model}, key#${keyIndex}, attempt=${attempt + 1}/${
+          MAX_RETRIES_PER_MODEL + 1
+        }`
+      );
+
+      const response = await fetch(
+        `${GROQ_API_BASE}/chat/completions`,
+        {
+          method: "POST",
+
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${apiKey}`,
+          },
+
+          body: JSON.stringify({
+            model,
+
+            messages: [
+              {
+                role: "system",
+                content:
+                  "You are a fact-extraction engine. Return ONLY valid JSON, no Markdown, no code fences.",
+              },
+              { role: "user", content: prompt },
+            ],
+
+            /* Temperature 0 = least creative, most
+               repeatable extraction (same as Gemini). */
+            temperature: 0,
+
+            response_format: { type: "json_object" },
+          }),
+        }
+      );
+
+      if (!response.ok) {
+        const errorText = await response.text();
+
+        console.error(
+          `GROQ API ERROR [${response.status}] using ${model}, key#${keyIndex}:`,
+          errorText.slice(0, 300)
+        );
+
+        if (
+          isRetryableStatus(response.status) &&
+          attempt < MAX_RETRIES_PER_MODEL
+        ) {
+          reportGroqKeyFailure(keyIndex, response.status);
+          const delay = RETRY_DELAYS[attempt];
+          console.log(
+            `Temporary Groq error (${response.status}). ` +
+              `Rotating key, retrying ${model} in ${delay / 1000}s...`
+          );
+          await sleep(delay);
+          continue;
+        }
+
+        const error = new Error(
+          `Groq API error: ${response.status}`
+        );
+        error.status = response.status;
+        error.model = model;
+        error.responseBody = errorText;
+        throw error;
+      }
+
+      const data = await response.json();
+
+      console.log(
+        `GROQ RESPONSE RECEIVED FROM ${model} (key#${keyIndex})`
+      );
+
+      const outputText =
+        data.choices?.[0]?.message?.content?.trim() || "";
+
+      if (!outputText) {
+        console.error(
+          `GROQ EMPTY RESPONSE FROM ${model}:`,
+          JSON.stringify(data, null, 2).slice(0, 500)
+        );
+        throw new Error(
+          `Groq returned no text output from ${model}`
+        );
+      }
+
+      reportGroqKeySuccess(keyIndex);
+
+      return {
+        outputText,
+        model,
+      };
+    } catch (error) {
+      lastError = error;
+
+      /*
+       * Do not retry authentication/configuration errors.
+       */
+      const status = error.status;
+
+      const shouldRetry =
+        attempt < MAX_RETRIES_PER_MODEL &&
+        (!status || isRetryableStatus(status));
+
+      if (shouldRetry) {
+        reportGroqKeyFailure(keyIndex, status);
+        const delay = RETRY_DELAYS[attempt];
+        console.log(
+          `Groq request error for ${model}. ` +
+            `Rotating key, retrying in ${delay / 1000}s...`
+        );
+        await sleep(delay);
+        continue;
+      }
+
+      break;
+    }
+  }
+
+  throw lastError ||
+    new Error(
+      `Groq model ${model} failed`
+    );
+}
+
+/* =========================================================
+   CALL GROQ WITH MODEL FALLBACK
+========================================================= */
+
+async function callGroq(prompt) {
+  if (groqKeyCount() === 0) {
+    throw new Error(
+      "GROQ_API_KEY is not configured"
+    );
+  }
+
+  let lastError = null;
+
+  for (const model of GROQ_MODELS) {
+    try {
+      console.log(
+        `Trying Groq model: ${model}`
+      );
+
+      const result =
+        await callGroqModel(
+          prompt,
+          model
+        );
+
+      console.log(
+        `Groq extraction successful using ${model}`
+      );
+
+      return result;
+    } catch (error) {
+      lastError = error;
+
+      console.error(
+        `Groq model ${model} failed:`,
+        error.message
+      );
+
+      /*
+       * Do not switch models for permanent
+       * authentication/configuration errors.
+       */
+
+      if (
+        error.status === 400 ||
+        error.status === 401 ||
+        error.status === 403
+      ) {
+        throw error;
+      }
+
+      console.log(
+        `Switching from ${model} to next Groq fallback model...`
+      );
+    }
+  }
+
+  throw lastError ||
+    new Error(
+      "All Groq models failed"
+    );
+}
+
+/* =========================================================
+   CALL AI — GEMINI FIRST, GROQ FAILOVER (v6.17)
+
+   Gemini is tried first with its full key rotation +
+   model fallback. Only if every Gemini attempt fails
+   (all keys cooling down, rate-limited, or erroring)
+   does scoring fall back to Groq. If Groq also fails,
+   its error surfaces. With no Groq key configured this
+   behaves exactly like before (Gemini only).
+========================================================= */
+
+async function callAI(prompt) {
+  let geminiError = null;
+
+  if (geminiKeyCount() > 0) {
+    try {
+      return await callGemini(prompt);
+    } catch (error) {
+      geminiError = error;
+      console.error(
+        `Gemini exhausted for this extraction (${error.message}). Falling back to Groq...`
+      );
+    }
+  }
+
+  if (groqKeyCount() > 0) {
+    return await callGroq(prompt);
+  }
+
+  throw geminiError ||
+    new Error(
+      "GEMINI_API_KEY is not configured"
+    );
+}
+
+/* =========================================================
    COMBINE FACTS + ALGORITHMIC SCORE (shared)
 ========================================================= */
 
@@ -617,18 +989,32 @@ function buildAnalysis({ facts, scores, model }) {
 export async function analyzeProjectWithAI(
   project
 ) {
-  if (geminiKeyCount() === 0) {
+  /* v6.17 — Groq failover: only fail when NEITHER
+     provider has a key. The exact "GEMINI_API_KEY is not
+     configured" string is kept so existing controllers
+     that match on it behave unchanged. */
+  if (geminiKeyCount() === 0 && groqKeyCount() === 0) {
     throw new Error(
       "GEMINI_API_KEY is not configured"
     );
   }
 
-  const themeText = [
-    project.hackathon_title || "",
-    project.hackathon_description || "",
-  ]
-    .join(" ")
-    .trim();
+  /* v6.17 — theme text now includes the event track, so
+     the deterministic theme-fit rubric is grounded in the
+     event's actual requirements (title + track +
+     description, where the description carries the event's
+     problem statement / theme). */
+  const themeText = buildThemeText({
+    title: project.hackathon_title,
+    description: project.hackathon_description,
+    track: project.hackathon_track,
+  });
+
+  const eventContext = buildEventContext({
+    title: project.hackathon_title,
+    description: project.hackathon_description,
+    track: project.hackathon_track,
+  });
 
   const text = [
     project.problem_statement || "",
@@ -638,12 +1024,13 @@ export async function analyzeProjectWithAI(
     .trim();
 
   const prompt =
-    buildExtractionPrompt(project, themeText);
+    buildExtractionPrompt(project, themeText, eventContext);
 
+  /* v6.17 — Gemini first, Groq failover (callAI). */
   const {
     outputText,
     model,
-  } = await callGemini(prompt);
+  } = await callAI(prompt);
 
   const facts = validateFacts(extractJson(outputText));
 
@@ -680,10 +1067,13 @@ export async function analyzeProjectWithAI(
 export async function analyzeRound2ProjectWithAI({
   hackathon_title,
   hackathon_description,
+  hackathon_track,
   github_url,
   pdf_text,
 }) {
-  if (geminiKeyCount() === 0) {
+  /* v6.17 — see analyzeProjectWithAI: fail only when
+     NEITHER provider has a key. */
+  if (geminiKeyCount() === 0 && groqKeyCount() === 0) {
     throw new Error(
       "GEMINI_API_KEY is not configured"
     );
@@ -717,24 +1107,34 @@ export async function analyzeRound2ProjectWithAI({
         "\n\n[PDF text truncated for AI analysis]"
       : pdfText;
 
-  const themeText = [
-    hackathon_title || "",
-    hackathon_description || "",
-  ]
-    .join(" ")
-    .trim();
+  /* v6.17 — see analyzeProjectWithAI: theme text includes
+     the event track, and the prompt carries the full event
+     requirements block. */
+  const themeText = buildThemeText({
+    title: hackathon_title,
+    description: hackathon_description,
+    track: hackathon_track,
+  });
+
+  const eventContext = buildEventContext({
+    title: hackathon_title,
+    description: hackathon_description,
+    track: hackathon_track,
+  });
 
   const prompt = buildRound2ExtractionPrompt({
     hackathonTitle: hackathon_title,
     themeText,
+    eventContext,
     githubUrl,
     pdfText: limitedPdfText,
   });
 
+  /* v6.17 — Gemini first, Groq failover (callAI). */
   const {
     outputText,
     model,
-  } = await callGemini(prompt);
+  } = await callAI(prompt);
 
   const facts = validateFacts(extractJson(outputText));
 

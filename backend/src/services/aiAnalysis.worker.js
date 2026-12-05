@@ -22,6 +22,7 @@ import pool from "../config/db.js";
 import {
   analyzeProjectWithAI,
   analyzeRound2ProjectWithAI,
+  computeContentHash,
 } from "./ai.service.js";
 
 const POLL_INTERVAL_MS =
@@ -205,8 +206,15 @@ async function analyzeRound1(client, job) {
     SELECT
       r1.id, r1.hackathon_id, r1.team_id,
       r1.problem_statement, r1.status,
+      r1.ai_score, r1.ai_feedback, r1.ai_recommendation,
+      r1.ai_analyzed_at, r1.ai_content_hash, r1.ai_model_name,
+      r1.novelty_score, r1.relevance_score, r1.innovation_score,
+      r1.technical_score, r1.impact_score,
+      r1.theme_fit_score, r1.feasibility_score, r1.clarity_score,
+      r1.theme_verdict, r1.score_breakdown,
       h.title AS hackathon_title,
       h.description AS hackathon_description,
+      h.track AS hackathon_track,
       t.name AS team_name
     FROM round1_submissions r1
     INNER JOIN hackathons h ON h.id = r1.hackathon_id
@@ -222,6 +230,37 @@ async function analyzeRound1(client, job) {
   const s = sub.rows[0];
   if (s.status === "DRAFT") {
     throw new Error("Draft submissions cannot be analyzed");
+  }
+
+  /* v6.17 — determinism cache: unchanged content returns
+     its stored score without calling the AI. */
+  const contentHash = computeContentHash(
+    s.problem_statement
+  );
+  if (
+    s.ai_score !== null &&
+    s.ai_score !== undefined &&
+    s.ai_content_hash === contentHash
+  ) {
+    console.log(
+      `🤖 AI worker: R1 job ${job.id} served from cache (submission unchanged)`
+    );
+    return {
+      overall_score: Number(s.ai_score),
+      novelty_score: s.novelty_score ?? null,
+      relevance_score: s.relevance_score ?? null,
+      innovation_score: s.innovation_score ?? null,
+      technical_score: s.technical_score ?? null,
+      impact_score: s.impact_score ?? null,
+      theme_fit_score: s.theme_fit_score ?? null,
+      feasibility_score: s.feasibility_score ?? null,
+      clarity_score: s.clarity_score ?? null,
+      theme_verdict: s.theme_verdict || null,
+      breakdown:
+        s.score_breakdown || [],
+      recommendation: s.ai_recommendation || "REVIEW",
+      model_name: s.ai_model_name || "Gemini",
+    };
   }
 
   const analysis = await analyzeProjectWithAI({
@@ -240,6 +279,7 @@ async function analyzeRound1(client, job) {
     hackathon_id: s.hackathon_id,
     hackathon_title: s.hackathon_title,
     hackathon_description: s.hackathon_description,
+    hackathon_track: s.hackathon_track,
   });
   if (!analysis) throw new Error("Gemini AI returned no analysis");
 
@@ -262,6 +302,8 @@ async function analyzeRound1(client, job) {
         clarity_score = $12,
         theme_verdict = $13,
         score_breakdown = $14,
+        ai_content_hash = $15,
+        ai_model_name = $16,
         updated_at = NOW()
     WHERE id = $4
     `,
@@ -280,6 +322,8 @@ async function analyzeRound1(client, job) {
       analysis.clarity_score ?? null,
       analysis.theme_verdict || null,
       analysis.breakdown ? JSON.stringify(analysis.breakdown) : null,
+      contentHash,
+      analysis.model_name || "Gemini",
     ]
   );
 
@@ -347,7 +391,8 @@ async function analyzeRound2(client, job) {
       rs.id, rs.hackathon_id, rs.team_id,
       rs.github_url, rs.extracted_text, rs.status,
       h.title AS hackathon_title,
-      h.description AS hackathon_description
+      h.description AS hackathon_description,
+      h.track AS hackathon_track
     FROM round2_submissions rs
     INNER JOIN hackathons h ON h.id = rs.hackathon_id
     WHERE rs.id = $1
@@ -363,9 +408,57 @@ async function analyzeRound2(client, job) {
     throw new Error("Draft submissions cannot be analyzed");
   }
 
+  /* v6.17 — determinism cache. The hash covers exactly the
+     inputs the AI receives (PDF text truncated at 30000
+     chars, same as the manual analyze path, + GitHub URL),
+     so a worker score and a manual re-analysis agree. */
+  const githubUrl =
+    typeof s.github_url === "string" && s.github_url.trim()
+      ? s.github_url.trim()
+      : "Not provided";
+  const pdfText = String(s.extracted_text || "").trim();
+  const limitedPdfText =
+    pdfText.length > 30000
+      ? pdfText.substring(0, 30000) +
+        "\n\n[PDF text truncated for AI analysis]"
+      : pdfText;
+  const contentHash = computeContentHash(
+    limitedPdfText,
+    githubUrl
+  );
+  const existingResult = await client.query(
+    `
+    SELECT *
+    FROM round2_ai_analysis
+    WHERE round2_submission_id = $1
+    LIMIT 1
+    `,
+    [s.id]
+  );
+  if (
+    existingResult.rows.length > 0 &&
+    existingResult.rows[0].content_hash === contentHash
+  ) {
+    const row = existingResult.rows[0];
+    console.log(
+      `🤖 AI worker: R2 job ${job.id} served from cache (submission unchanged)`
+    );
+    return {
+      overall_score: row.overall_score ?? null,
+      theme_fit_score: row.theme_fit_score ?? null,
+      feasibility_score: row.feasibility_score ?? null,
+      clarity_score: row.clarity_score ?? null,
+      theme_verdict: row.theme_verdict || null,
+      breakdown: row.score_breakdown || [],
+      recommendation: row.recommendation || "REVIEW",
+      model_name: row.model_name || "Gemini",
+    };
+  }
+
   const analysis = await analyzeRound2ProjectWithAI({
     hackathon_title: s.hackathon_title,
     hackathon_description: s.hackathon_description,
+    hackathon_track: s.hackathon_track,
     github_url: s.github_url,
     pdf_text: s.extracted_text || "",
   });
@@ -392,9 +485,9 @@ async function analyzeRound2(client, job) {
       technical_score, impact_score, overall_score,
       recommendation, feedback, model_name,
       theme_fit_score, feasibility_score, clarity_score,
-      theme_verdict, score_breakdown, created_at
+      theme_verdict, score_breakdown, content_hash, created_at
     )
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,NOW())
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,NOW())
     ON CONFLICT (round2_submission_id)
     DO UPDATE SET
       novelty_score = EXCLUDED.novelty_score,
@@ -411,6 +504,7 @@ async function analyzeRound2(client, job) {
       clarity_score = EXCLUDED.clarity_score,
       theme_verdict = EXCLUDED.theme_verdict,
       score_breakdown = EXCLUDED.score_breakdown,
+      content_hash = EXCLUDED.content_hash,
       created_at = NOW()
     `,
     [
@@ -429,6 +523,7 @@ async function analyzeRound2(client, job) {
       analysis.clarity_score ?? null,
       analysis.theme_verdict || null,
       analysis.breakdown ? JSON.stringify(analysis.breakdown) : null,
+      contentHash,
     ]
   );
 

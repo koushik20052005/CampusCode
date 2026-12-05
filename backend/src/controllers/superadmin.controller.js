@@ -2,6 +2,10 @@
 
 import pool from "../config/db.js";
 
+import {
+  geminiKeyCount,
+} from "../services/geminiKeys.service.js";
+
 /* =========================================================
    CAMPUSCODE SUPER ADMIN CONTROLLER
    =========================================================
@@ -619,7 +623,7 @@ export async function getSystemHealth(
 
   services.gemini = {
     status:
-      process.env.GEMINI_API_KEY
+      geminiKeyCount() > 0
         ? "configured"
         : "not_configured",
   };
@@ -1125,7 +1129,7 @@ export async function getSystemBlueprint(
           type: "service",
           name: "Gemini",
           status:
-            process.env.GEMINI_API_KEY
+            geminiKeyCount() > 0
               ? "configured"
               : "not_configured",
 
