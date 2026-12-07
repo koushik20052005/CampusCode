@@ -9,6 +9,7 @@ import { QRCodeSVG } from "qrcode.react";
 import "./StudentPanel.css";
 import CampusCodeLoader from "./components/ui/CampusCodeLoader";
 import CampusCodeRefresh from "./components/ui/CampusCodeRefresh";
+import StudentNavigation, { useStudentNavigation } from "./components/StudentNavigation";
 import { useLiveNotifications, NotificationToasts } from "./notifications";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
@@ -707,21 +708,21 @@ function HackathonsPage({ onOpen, onJoined }) {
                   <h2>{value(item.title, item.name, item.hackathon_name)}</h2>
                 </div>
                 {isQuiz && <p><strong>QUIZ · SOLO · TIMED</strong></p>}
-                <p>{value(item.description, item.short_description)}</p>
+                <p className="hackathon-desc">{value(item.description, item.short_description)}</p>
                 <div className="hackathon-data">
                   <span><small>MODE</small>{value(item.mode, item.event_mode)}</span>
                   <span><small>{isQuiz ? "FORMAT" : "TEAM SIZE"}</small>{isQuiz ? "Solo" : Number(item.max_team_size) === 1 ? "Individual" : item.max_team_size ? `Up to ${item.max_team_size}` : value(item.team_size, item.teamSize)}</span>
                   <span><small>START</small>{formatDate(item.start_date || item.startDate)}</span>
                 </div>
                 <div className="hackathon-actions">
-                  <button onClick={() => onOpen(item)} className="student-outline-btn">VIEW DETAILS <b>↗</b></button>
                   <button
                     onClick={() => join(item)}
                     disabled={joined || joining === id || (item.invite_only && !(codeInputs[id] || "").trim())}
                     className={`student-join-btn ${joined ? "joined" : ""}`}
                   >
-                    {joined ? "✓ JOINED" : joining === id ? "JOINING..." : isQuiz ? "REGISTER FOR QUIZ ↗" : item.invite_only ? "JOIN WITH CODE ↗" : "JOIN HACKATHON ↗"}
+                    {joined ? "✓ JOINED" : joining === id ? "JOINING..." : isQuiz ? "REGISTER FOR QUIZ ↗" : item.invite_only ? "JOIN WITH CODE ↗" : "JOIN EVENT ↗"}
                   </button>
+                  <button onClick={() => onOpen(item)} className="student-outline-btn">VIEW DETAILS <b>↗</b></button>
                 </div>
                 {item.invite_only && !joined && (
                   <input
@@ -773,7 +774,7 @@ function RegistrationsPage({ onOpen }) {
           {items.map((item, index) => (
             <article className="registration-card" key={item.participant_id || item.registration_id || item.hackathon_id || index}>
               <EventBanner web={item.hackathon?.banner_web_url || item.banner_web_url} mobile={item.hackathon?.banner_mobile_url || item.banner_mobile_url} title={value(item.hackathon?.title, item.title, item.name, item.hackathon_name)} />
-              <div><span>REGISTRATION</span><b>{value(item.participant_id, item.registration_id, "CONFIRMED")}</b></div>
+              <div><span>REGISTRATION</span></div>
               <div className="hackathon-card-brand">
                 <HackathonMark title={value(item.hackathon?.title, item.title, item.name, item.hackathon_name)} />
                 <h2>{value(item.hackathon?.title, item.title, item.name, item.hackathon_name)}</h2>
@@ -3518,11 +3519,29 @@ function StudentRoundOnePage() {
       setItems(list); if (list[0]) setSelected(String(list[0].hackathon_id || list[0].id));
     }).catch((err) => setError(err.message)).finally(() => setLoading(false));
   }, []);
+  const [hackathonTeams, setHackathonTeams] = useState([]);
+  useEffect(() => {
+    if (!selected) { setHackathonTeams([]); return; }
+    let cancelled = false;
+    apiFetch(`/hackathons/${encodeURIComponent(selected)}/teams`)
+      .then((result) => { if (!cancelled) setHackathonTeams(unwrapList(result, ["teams", "data", "items"])); })
+      .catch(() => { if (!cancelled) setHackathonTeams([]); });
+    return () => { cancelled = true; };
+  }, [selected]);
   useEffect(() => { setMessage(""); setLocalSubmitted(null); loadStatus(selected); }, [selected]);
 
   const hackathon = data?.hackathon || {};
   const round = data?.round || data?.round1 || {};
   const team = data?.team || null;
+  const teamLabel = (() => {
+    const base = value(team?.name, team?.team_name, "No team");
+    const tid = String(team?.team_id || team?.id || "");
+    if (!tid) return base;
+    const mine = hackathonTeams.find((t) => String(t.id || t.team_id) === tid);
+    const names = (mine?.members || []).map((m) => m.name).filter(Boolean);
+    return names.length ? `${base} (${names.join(", ")})` : base;
+  })();
+  const organizerFeedback = data?.decision?.organizer_feedback || data?.decision?.feedback || "";
   // Prefer the just-submitted local snapshot over stale server data.
   const submission = localSubmitted || data?.submission || null;
   const currentRound = Number(hackathon.current_round ?? round.current_round ?? data?.current_round ?? 0);
@@ -3671,7 +3690,7 @@ function StudentRoundOnePage() {
           <h2>{value(hackathon.title, "Hackathon")}</h2>
           <div className="student-round-status-row"><span className={`student-round-status ${roundStatus === "LIVE" ? "live" : ""}`}>{roundStatus || "NOT AVAILABLE"}</span><span>{currentRound ? `CURRENT ROUND ${currentRound}` : "ROUND STATUS"}</span></div>
           <StudentHackathonSelector value={selected} onChange={setSelected} items={items} />
-          {loadingStatus ? <LoadingState label="Loading round status..." /> : <div className="student-info-list"><div><span>TEAM</span><strong>{value(team?.name, team?.team_name, "No team")}</strong></div><div><span>SUBMISSION</span><strong>{submissionLabel}</strong></div><div><span>DECISION</span><strong>{value(data?.decision?.decision, "Pending")}</strong></div><div><span>SCORE</span><strong>{value(data?.decision?.score != null ? `${data.decision.score} / 100` : "Not scored")}</strong></div></div>}
+          {loadingStatus ? <LoadingState label="Loading round status..." /> : <div className="student-info-list"><div><span>TEAM</span><strong>{teamLabel}</strong></div><div><span>SUBMISSION</span><strong>{submissionLabel}</strong></div><div><span>DECISION</span><strong>{value(data?.decision?.decision, "Pending")}</strong></div><div><span>SCORE</span><strong>{value(data?.decision?.score != null ? `${data.decision.score} / 100` : "Not scored")}</strong></div>{organizerFeedback ? <div><span>FEEDBACK</span><strong>{organizerFeedback}</strong></div> : null}</div>}
         </div>
         <div className="student-feature-card student-round-form-card">
           <div className="student-feature-card-head"><div><span className="student-feature-label">ROUND 1 SUBMISSION</span><h2>{isDemo ? "Share your demo" : "What are you solving?"}</h2><p>{isDemo ? "Paste your GitHub repo, live demo link, optional PDF, and a note for the organizer." : "Explain the problem, who experiences it, and what your team plans to solve."}</p></div><div className="student-feature-icon"><Send size={18} /></div></div>
@@ -4008,6 +4027,17 @@ function StudentRoundTwoPage() {
                   )}
                 </strong>
               </div>
+{data?.decision?.organizer_feedback ? (
+              <div>
+                <span>
+                  FEEDBACK
+                </span>
+
+                <strong>
+                  {data.decision.organizer_feedback}
+                </strong>
+              </div>
+              ) : null}
 
             </div>
           )}
@@ -4148,7 +4178,7 @@ function StudentRoundThreePage() {
   const submitted = Boolean(submission);
   const submit = async () => { if (!selected) return setError("Select a hackathon first."); setSaving(true); setError(""); setMessage(""); try { const result = await apiFetch(`/student/round3/hackathons/${selected}/submit`, { method: "POST", body: JSON.stringify({ github_url: github.trim() || null, demo_url: demo.trim() || null, project_description: description.trim() || null, organizer_note: note.trim() }) }); if (result?.submission) setData((current) => ({ ...(current || {}), submission: result.submission })); setMessage("Round 3 final submission sent successfully."); try { localStorage.removeItem(`campuscode-r3-draft-${selected}`); } catch {} await loadStatus(selected); } catch (err) { setError(err.message || "Failed to submit Round 3"); } finally { setSaving(false); } };
   if (loading) return <LoadingState label="Loading Round 3..." />;
-  return <section><PageHeading eyebrow="BUILD / ROUND 03" title="FINAL SUBMISSION." text="Submit whichever links apply to your project when Round 3 is live. Paste your demo video link in the Note — any link is accepted, nothing is checked." />{error && <div className="student-inline-error">{error}</div>}{message && <div className="student-inline-success">{message}</div>}<div className={`student-feature-grid student-round-workspace ${roundCompleted || hackathonCompleted ? "student-round-completed-workspace" : ""}`}><div className="student-feature-card student-round-status-card">{(roundCompleted || hackathonCompleted) && <CompletionStamp round={hackathonCompleted ? null : 3} />}<span className="student-feature-label">FINAL ROUND STATUS</span><StudentHackathonSelector value={selected} onChange={setSelected} items={items}/>{loadingStatus ? <LoadingState label="Loading round status..." /> : <div className="student-info-list"><div><span>ROUND 3 ACCESS</span><strong>{roundCompleted ? "COMPLETED" : accessible ? "OPEN" : value(data?.message, "LOCKED")}</strong></div><div><span>SUBMISSION</span><strong>{value(submission?.status, "Not submitted")}</strong></div><div><span>SCORE</span><strong>{value(submission?.score, data?.score, "Not scored")}</strong></div><div><span>DECISION</span><strong>{value(submission?.decision, data?.decision?.decision, "Pending")}</strong></div></div>}</div><div className="student-feature-card student-round-form-card"><div className="student-feature-card-head"><div><span className="student-feature-label">FINAL BUILD</span><h2>Ship the final project</h2><p>GitHub and demo link are optional — submit whichever links apply to your project. Demo video link goes in the Note below.</p></div><div className="student-feature-icon"><Terminal size={18}/></div></div>{submitted ? <div className="student-round-submitted"><CheckCircle2 size={18}/><div><strong>FINAL SUBMISSION RECEIVED</strong><span>{submission.status || "SUBMITTED"}</span></div></div> : roundCompleted || hackathonCompleted ? <div className="student-round-notice student-round-completed-notice"><strong>HACKATHON COMPLETED</strong><span>All three rounds are finished. This hackathon is now read-only.</span></div> : !accessible ? <RoundLock round={3} reason={value(data?.message, "Your team must be selected from Round 2 and Round 3 must be opened by the organizer.")} /> : <div className="student-round-form"><label>GITHUB REPOSITORY URL <span>(OPTIONAL)</span></label><div className="student-input-icon"><LinkIcon size={15}/><input value={github} onChange={(e)=>setGithub(e.target.value)} placeholder="https://github.com/username/project"/></div><label>LIVE DEMO URL <span>(OPTIONAL)</span></label><div className="student-input-icon"><ExternalLink size={15}/><input value={demo} onChange={(e)=>setDemo(e.target.value)} placeholder="https://your-project.vercel.app"/></div><label>PROJECT DESCRIPTION <span>(OPTIONAL)</span></label><textarea rows={6} maxLength={5000} value={description} onChange={(e)=>setDescription(e.target.value.slice(0,5000))} placeholder="Briefly explain the final solution, key features and how it works..."/><div className="student-form-counter">{description.length} / 5000</div><label>NOTE FOR ORGANIZER <span>(OPTIONAL)</span></label><textarea rows={3} maxLength={1000} value={note} onChange={(e)=>setNote(e.target.value.slice(0,1000))} placeholder="What did your team build? Paste your demo video link here too." /><button className="student-primary-btn" disabled={saving} onClick={submit}>{saving ? "SUBMITTING..." : "SUBMIT FINAL PROJECT ↗"}</button>{saving && <div className="student-round-notice"><strong>SUBMITTING — PLEASE WAIT</strong><span>This can take up to a minute. Don't refresh or close the page — your draft is saved.</span></div>}</div>}</div></div></section>;
+  return <section><PageHeading eyebrow="BUILD / ROUND 03" title="FINAL SUBMISSION." text="Submit whichever links apply to your project when Round 3 is live. Paste your demo video link in the Note — any link is accepted, nothing is checked." />{error && <div className="student-inline-error">{error}</div>}{message && <div className="student-inline-success">{message}</div>}<div className={`student-feature-grid student-round-workspace ${roundCompleted || hackathonCompleted ? "student-round-completed-workspace" : ""}`}><div className="student-feature-card student-round-status-card">{(roundCompleted || hackathonCompleted) && <CompletionStamp round={hackathonCompleted ? null : 3} />}<span className="student-feature-label">FINAL ROUND STATUS</span><StudentHackathonSelector value={selected} onChange={setSelected} items={items}/>{loadingStatus ? <LoadingState label="Loading round status..." /> : <div className="student-info-list"><div><span>ROUND 3 ACCESS</span><strong>{roundCompleted ? "COMPLETED" : accessible ? "OPEN" : value(data?.message, "LOCKED")}</strong></div><div><span>SUBMISSION</span><strong>{value(submission?.status, "Not submitted")}</strong></div><div><span>SCORE</span><strong>{value(submission?.score, data?.score, "Not scored")}</strong></div><div><span>DECISION</span><strong>{value(submission?.decision, data?.decision?.decision, "Pending")}</strong></div>{data?.decision?.organizer_feedback ? <div><span>FEEDBACK</span><strong>{data.decision.organizer_feedback}</strong></div> : null}</div>}</div><div className="student-feature-card student-round-form-card"><div className="student-feature-card-head"><div><span className="student-feature-label">FINAL BUILD</span><h2>Ship the final project</h2><p>GitHub and demo link are optional — submit whichever links apply to your project. Demo video link goes in the Note below.</p></div><div className="student-feature-icon"><Terminal size={18}/></div></div>{submitted ? <div className="student-round-submitted"><CheckCircle2 size={18}/><div><strong>FINAL SUBMISSION RECEIVED</strong><span>{submission.status || "SUBMITTED"}</span></div></div> : roundCompleted || hackathonCompleted ? <div className="student-round-notice student-round-completed-notice"><strong>HACKATHON COMPLETED</strong><span>All three rounds are finished. This hackathon is now read-only.</span></div> : !accessible ? <RoundLock round={3} reason={value(data?.message, "Your team must be selected from Round 2 and Round 3 must be opened by the organizer.")} /> : <div className="student-round-form"><label>GITHUB REPOSITORY URL <span>(OPTIONAL)</span></label><div className="student-input-icon"><LinkIcon size={15}/><input value={github} onChange={(e)=>setGithub(e.target.value)} placeholder="https://github.com/username/project"/></div><label>LIVE DEMO URL <span>(OPTIONAL)</span></label><div className="student-input-icon"><ExternalLink size={15}/><input value={demo} onChange={(e)=>setDemo(e.target.value)} placeholder="https://your-project.vercel.app"/></div><label>PROJECT DESCRIPTION <span>(OPTIONAL)</span></label><textarea rows={6} maxLength={5000} value={description} onChange={(e)=>setDescription(e.target.value.slice(0,5000))} placeholder="Briefly explain the final solution, key features and how it works..."/><div className="student-form-counter">{description.length} / 5000</div><label>NOTE FOR ORGANIZER <span>(OPTIONAL)</span></label><textarea rows={3} maxLength={1000} value={note} onChange={(e)=>setNote(e.target.value.slice(0,1000))} placeholder="What did your team build? Paste your demo video link here too." /><button className="student-primary-btn" disabled={saving} onClick={submit}>{saving ? "SUBMITTING..." : "SUBMIT FINAL PROJECT ↗"}</button>{saving && <div className="student-round-notice"><strong>SUBMITTING — PLEASE WAIT</strong><span>This can take up to a minute. Don't refresh or close the page — your draft is saved.</span></div>}</div>}</div></div></section>;
 }
 
 function StudentSubmissionsPage({ project }) {
@@ -5350,7 +5380,6 @@ function EventHub({ event, tab, setTab, onBack, onGoToHackMate }) {
 function StudentPanel() {
   const navigate = useNavigate();
   const [activeNav, setActiveNav] = useState("Overview");
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [selectedHackathon, setSelectedHackathon] = useState(null);
   const [hubTab, setHubTab] = useState("overview");
   const [syncedId, setSyncedId] = useSyncedHackathon();
@@ -5381,7 +5410,7 @@ function StudentPanel() {
     ["Help & Support", <Bot size={16} strokeWidth={1.8} />],
     ["Profile", <UserCircle size={16} strokeWidth={1.8} />],
   ];
-  const handleNav = (label) => { setActiveNav(label); setSelectedHackathon(null); setSidebarOpen(false); requestAnimationFrame(() => { const main = document.querySelector(".student-main"); if (main) main.scrollTo({ top: 0, behavior: "smooth" }); }); };
+  const handleNav = (label) => { setActiveNav(label); setSelectedHackathon(null); requestAnimationFrame(() => { const main = document.querySelector(".student-main"); if (main) main.scrollTo({ top: 0, behavior: "smooth" }); }); };
   // Open an event's hub. Per-event pages (rounds, team, results,
   // leaderboard) are hub tabs now, not top-level nav items.
   const openHub = (item, tab = "overview") => {
@@ -5390,7 +5419,6 @@ function StudentPanel() {
     const id = String(item?.hackathon_id || item?.hackathon?.id || item?.id || "");
     if (id) setSyncedId(id);
     setActiveNav("EventHub");
-    setSidebarOpen(false);
     requestAnimationFrame(() => { const main = document.querySelector(".student-main"); if (main) main.scrollTo({ top: 0, behavior: "smooth" }); });
   };
   const openHubTeam = () => {
@@ -5401,6 +5429,38 @@ function StudentPanel() {
   const logout = () => { localStorage.removeItem("token"); localStorage.removeItem("user"); localStorage.removeItem("role"); navigate("/login", { replace: true }); };
   const refreshStudentPage = async () => {
     setRefreshKey((current) => current + 1);
+  };
+
+  // Rushi's floating bottom Dock (ported byte-identical from the preview
+  // repo) — the only navigation now that the sidebar is gone. Its internal
+  // navigate() does window.location.assign, which would leave the SPA, so
+  // the navigation object passed down overrides navigate to drive the
+  // existing state-based handleNav instead. Component itself untouched.
+  const dockViewFor = (nav) => {
+    if (nav === "Overview") return "overview";
+    if (nav === "Events") return "explore";
+    if (nav === "My Events") return "my-events";
+    if (nav === "EventHub") return "event";
+    if (nav === "HackMate AI") return "hackmate";
+    if (nav === "IdeaCheck AI") return "ideacheck";
+    if (nav === "RuleBot AI") return "tools";
+    if (nav === "Notifications" || nav === "Official Communication") return "communications";
+    if (nav === "Digital Card") return "digital-id";
+    return String(nav || "").toLowerCase().replace(/[^a-z]/g, "");
+  };
+  const dockNav = useStudentNavigation(dockViewFor(activeNav));
+  const dockNavigation = {
+    ...dockNav,
+    navigate: (_href, next) => {
+      dockNav.setToolsOpen(false);
+      if (next?.tool === "ideacheck") handleNav("IdeaCheck AI");
+      else if (next?.tool === "rulebot") handleNav("RuleBot AI");
+      else if (next?.id === "overview") handleNav("Overview");
+      else if (next?.id === "explore") handleNav("Events");
+      else if (next?.id === "my-events") handleNav("My Events");
+      else if (next?.id === "hackmate") handleNav("HackMate AI");
+      else if (next?.id === "digital-qr" || next?.id === "account") handleNav("Digital Card");
+    },
   };
 
   let content = <OverviewPage navigate={handleNav} studentName={displayName} />;
@@ -5424,50 +5484,9 @@ function StudentPanel() {
       <NotificationToasts toasts={toasts} onDismiss={dismissToast} />
       <div className="student-bg-grid" />
       <div className="student-bg-orb one" /><div className="student-bg-orb two" />
-      <div className="student-mobile-topbar"><button onClick={() => setSidebarOpen((x) => !x)} className="student-menu-button">☰</button><Brand mobile /><div className="student-mobile-avatar">{initials || "S"}</div></div>
-      <aside className={`student-sidebar ${sidebarOpen ? "student-sidebar-open" : ""}`}>
-        {/* v6.28 — small arrow on the drawer edge: one tap closes it on mobile */}
-        <button className="student-sidebar-close" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar">‹</button>
-        <Brand />
-
-        <div className="sidebar-label">WORKSPACE</div>
-
-        <nav className="student-nav">
-          {navItems.map(([label, icon]) => (
-            <button
-              key={label}
-              type="button"
-              className={`student-nav-item ${
-                activeNav === label || (activeNav === "EventHub" && label === "My Events") ? "active" : ""
-              } ${label === "RuleBot AI" ? "rulebot-nav-item" : ""}`}
-              onClick={() => handleNav(label)}
-            >
-              <span className="student-nav-icon">{icon}</span>
-              <span>{label}</span>
-              {(activeNav === label || (activeNav === "EventHub" && label === "My Events")) && <b>→</b>}
-            </button>
-          ))}
-        </nav>
-
-        <div className="student-sidebar-bottom">
-          <div className="sidebar-label">ACCOUNT</div>
-
-          <div className="sidebar-user">
-            <div>{initials || "S"}</div>
-            <span>
-              <strong>{displayName}</strong>
-              <small>{storedUser.role || "STUDENT"}</small>
-            </span>
-          </div>
-
-          <button type="button" className="logout-btn" onClick={logout}>
-            <span>↪</span>
-            LOG OUT
-          </button>
-        </div>
-      </aside>
+      <div className="student-mobile-topbar"><Brand mobile /><div className="student-mobile-avatar">{initials || "S"}</div><button type="button" className="student-mobile-logout" onClick={logout}>LOG OUT</button></div>
       <main className="student-main"><header className="student-topbar">
-          <div><span>CAMPUSCODE / STUDENT</span><strong>{activeNav.toUpperCase()}</strong></div>
+          <div className="student-topbar-brand"><CCMark small /><div><span>CAMPUSCODE / STUDENT</span><strong>{activeNav.toUpperCase()}</strong></div></div>
           <div className="student-top-actions">
             <button type="button" className="student-top-notification" onClick={() => { clearBadge(); handleNav("Notifications"); }} aria-label="Open notifications">
               <Bell size={16} strokeWidth={1.8} />
@@ -5475,8 +5494,10 @@ function StudentPanel() {
             </button>
             <CampusCodeRefresh onRefresh={refreshStudentPage} />
             <div className="topbar-user"><StudentAvatar name={displayName} size={34} /><span>{displayName}</span></div>
+            <button type="button" className="logout-btn logout-btn-topbar" onClick={logout}><span>↪</span> LOG OUT</button>
           </div>
         </header><div className="student-content" key={refreshKey}><div className="student-view" key={activeNav}>{content}</div></div></main>
+      <StudentNavigation navigation={dockNavigation} onNavigate={() => {}} />
     </div>
   );
 }

@@ -5831,3 +5831,24 @@ body.quiz-taking .student-mobile-topbar {
   .student-two-col, .registration-grid, .profile-grid, .match-grid, .hackathon-grid { grid-template-columns: minmax(0, 1fr) !important; }
   .student-panel-card, .student-stat-card, .student-hero { min-width: 0 !important; }
 }
+
+/* Rushi floating Dock wiring — theme tokens the ported dock CSS expects */
+.student-panel{--purple:#7566ff;--lime:#a7d94b;--line:#deded8}
+/* LOG OUT moved out of the removed sidebar into the desktop topbar */
+.student-top-actions .logout-btn{width:auto;margin-top:0;padding:8px 12px;white-space:nowrap}
+/* LOG OUT in the mobile topbar (desktop topbar is hidden on mobile) */
+.student-mobile-logout{background:transparent;border:1px solid #d8d8d1;color:#666;border-radius:8px;font-size:10px;font-weight:900;padding:8px 10px;cursor:pointer}
+.student-mobile-logout:hover{border-color:#999;color:#111}
+/* Keep the last content clear of the floating Dock on small screens */
+@media(max-width:780px){.student-content{padding-bottom:110px}}
+
+/* === Dec 7 update: uniform compact cards + lime JOIN EVENT + topbar logo mark === */
+.student-topbar-brand{display:flex;align-items:center;gap:12px;min-width:0}
+.student-topbar-brand .cc-mark{flex:0 0 auto}
+.hackathon-card .hackathon-desc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hackathon-card h2{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;color:#111}
+.student-join-btn{background:#a7d94b;border-color:#a7d94b;color:#111}
+.student-join-btn:hover:not(:disabled){background:#93c933;border-color:#93c933}
+.registration-card{display:flex;flex-direction:column}
+.registration-card h2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#111}
+.registration-card .student-primary-btn{margin-top:auto}

@@ -1,0 +1,256 @@
+.dashboard-page > .student-dock-position + .dashboard-main {
+  padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+}
+
+.student-dock-position {
+  position: fixed;
+  z-index: 30;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: center;
+  padding-bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  pointer-events: none;
+}
+
+.student-dock {
+  --dock-control-width: 48px;
+  --dock-active-bg: color-mix(in srgb, var(--purple) 83%, #231748);
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  padding: 7px 9px 14px;
+  border: 1px solid rgb(255 255 255 / 90%);
+  border-radius: 999px;
+  background: rgb(250 250 248 / 91%);
+  box-shadow: 0 8px 28px rgb(23 21 40 / 11%), 0 0 0 1px rgb(23 21 40 / 8%);
+  backdrop-filter: blur(14px);
+  pointer-events: auto;
+}
+
+.student-dock-item {
+  position: relative;
+  min-width: 0;
+}
+
+.student-dock-item:focus-within {
+  z-index: 1;
+}
+
+.student-dock .student-dock-control {
+  position: relative;
+  display: flex;
+  min-width: var(--dock-control-width);
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #55545e;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.student-dock .student-dock-control > svg {
+  flex: 0 0 auto;
+}
+
+.student-dock .student-dock-control[aria-expanded="true"]:not(.is-active),
+.student-dock .student-dock-control:focus-visible:not(.is-active) {
+  background: #eeebfa;
+  color: #4938ac;
+}
+
+.student-dock .student-dock-control.is-active {
+  background: var(--dock-active-bg);
+  color: #fff;
+}
+
+.student-dock-control::after {
+  position: absolute;
+  inset-block-end: -9px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lime);
+  opacity: 0;
+  transform: translateX(-50%) scale(0.65);
+  transition: opacity 180ms ease, transform 180ms ease;
+  content: "";
+}
+
+.student-dock-control.is-active::after {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+
+.student-dock-label {
+  display: grid;
+  grid-template-columns: 0fr;
+  margin-inline-start: 0;
+  opacity: 0;
+  transition: grid-template-columns 240ms ease, margin-inline-start 240ms ease, opacity 160ms ease;
+}
+
+.student-dock-control.is-active .student-dock-label {
+  grid-template-columns: 1fr;
+  margin-inline-start: 8px;
+  opacity: 1;
+}
+
+.student-dock-label-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.student-dock-short-label {
+  display: none;
+}
+
+.student-dock-tooltip {
+  --dock-tooltip-x: -50%;
+  position: absolute;
+  inset-block-end: calc(100% + 16px);
+  left: 50%;
+  width: max-content;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #24232b;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(var(--dock-tooltip-x), 3px);
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+
+.student-dock-tooltip::after {
+  position: absolute;
+  inset-block-end: -3px;
+  left: calc(50% - 4px);
+  width: 8px;
+  height: 8px;
+  background: inherit;
+  transform: rotate(45deg);
+  content: "";
+}
+
+.student-dock-control:focus-visible + .student-dock-tooltip {
+  opacity: 1;
+  transform: translateX(var(--dock-tooltip-x));
+}
+
+.student-dock .student-dock-control[aria-expanded="true"] + .student-dock-tooltip {
+  opacity: 0;
+}
+
+.student-dock :is(a, button):focus-visible {
+  outline: 2px solid #4938ac;
+  outline-offset: 3px;
+}
+
+.student-dock-tools {
+  position: absolute;
+  inset-block-end: calc(100% + 16px);
+  inset-inline-end: 0;
+  display: grid;
+  min-width: 132px;
+  gap: 3px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(23 21 40 / 13%);
+}
+
+.student-dock-tools[hidden] {
+  display: none;
+}
+
+.student-dock-tools a {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 8px;
+  color: #33313b;
+  font-weight: 600;
+}
+
+.student-dock-tools a:is(:hover, [aria-current]) {
+  background: #eeebfa;
+  color: #4938ac;
+}
+
+@media (hover: hover) {
+  .student-dock-control:hover:not(.is-active) {
+    background: #eeebfa;
+    color: #4938ac;
+  }
+
+  .student-dock-control:hover + .student-dock-tooltip {
+    opacity: 1;
+    transform: translateX(var(--dock-tooltip-x));
+  }
+}
+
+@media (max-width: 480px) {
+  .student-dock-position {
+    padding-top: 12px;
+    background: linear-gradient(transparent, #f5f5f2 12px);
+  }
+
+  .student-dock {
+    --dock-control-width: 36px;
+    gap: 2px;
+    padding-inline: 6px;
+  }
+
+  .student-dock .student-dock-control {
+    padding-inline: 8px;
+  }
+
+  .student-dock-control.is-active .student-dock-label {
+    margin-inline-start: 5px;
+  }
+
+  .student-dock-full-label {
+    display: none;
+  }
+
+  .student-dock-short-label {
+    display: inline;
+  }
+
+  .student-dock-item:first-child .student-dock-tooltip {
+    --dock-tooltip-x: 0%;
+    left: -8px;
+  }
+
+  .student-dock-item:last-child .student-dock-tooltip {
+    --dock-tooltip-x: 0%;
+    right: -8px;
+    left: auto;
+  }
+
+  .student-dock-item:last-child .student-dock-tooltip::after {
+    right: 22px;
+    left: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-dock :is(.student-dock-control, .student-dock-label, .student-dock-tooltip),
+  .student-dock-control::after {
+    transition: none;
+  }
+}
