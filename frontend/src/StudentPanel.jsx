@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Trophy, Clock3, Users, FolderGit2, Send, Code2,
   Sparkles, Bell, IdCard, UserCircle, Bot, ExternalLink, Link as LinkIcon,
-  LoaderCircle, CheckCircle2, Terminal, Award, Zap
+  LoaderCircle, CheckCircle2, Terminal, Award, Zap, Settings, FileText,
+  HelpCircle, BookOpen, ChevronRight
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import "./StudentPanel.css";
@@ -1079,6 +1080,209 @@ function DigitalCard() {
 }
 
 /* =========================================================
+   v6 — ACCOUNT MENU (Dec 7: Account is its own menu, not the
+   Digital ID / QR view — Profile, Certificates, Settings,
+   Terms and Conditions, Help and Support, Guide)
+========================================================= */
+function AccountMenu({ navigate }) {
+  const [profile, setProfile] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    apiFetch("/users/me")
+      .then((result) => { if (alive) setProfile(result?.profile || result?.user || result?.data || null); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  const items = [
+    ["Profile", <UserCircle size={18} strokeWidth={1.8} />, "Profile"],
+    ["Certificates", <Award size={18} strokeWidth={1.8} />, "Certificates"],
+    ["Settings", <Settings size={18} strokeWidth={1.8} />, "Settings"],
+    ["Terms and Conditions", <FileText size={18} strokeWidth={1.8} />, "Terms"],
+    ["Help and Support", <HelpCircle size={18} strokeWidth={1.8} />, "Help & Support"],
+    ["Guide", <BookOpen size={18} strokeWidth={1.8} />, "Student Guide"],
+  ];
+
+  return (
+    <section>
+      <PageHeading eyebrow="ACCOUNT / MENU" title="ACCOUNT." text="Your profile, certificates, settings and help — everything about your account in one place." />
+      <div className="account-menu">
+        <div className="account-menu-head">
+          <StudentAvatar name={value(profile?.name, "Student")} size={56} />
+          <div>
+            <strong>{value(profile?.name, "Student")}</strong>
+            <span>{value(profile?.email, "")}{profile?.campus_code_id ? ` • CampusCode ID ${profile.campus_code_id}` : ""}</span>
+          </div>
+        </div>
+        {items.map(([label, icon, target]) => (
+          <button key={label} type="button" className="account-menu-row" onClick={() => navigate(target)}>
+            <span className="account-menu-icon">{icon}</span>
+            <strong>{label}</strong>
+            <ChevronRight size={18} strokeWidth={1.8} />
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/* =========================================================
+   v6 — SETTINGS (Dec 7: change password via the existing
+   forgot-password OTP flow — no dedicated endpoint exists)
+========================================================= */
+function SettingsPage() {
+  const [profile, setProfile] = useState(null);
+  const [captchaId, setCaptchaId] = useState("");
+  const [captchaSvg, setCaptchaSvg] = useState("");
+  const [captchaText, setCaptchaText] = useState("");
+  const [codeSent, setCodeSent] = useState(false);
+  const [otp, setOtp] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  const loadCaptcha = async () => {
+    try {
+      const data = await apiFetch("/auth/captcha");
+      setCaptchaId(data?.captchaId || "");
+      setCaptchaSvg(data?.svg || "");
+    } catch { /* captcha retries on send */ }
+  };
+
+  useEffect(() => { loadCaptcha(); }, []);
+  useEffect(() => {
+    apiFetch("/users/me")
+      .then((result) => setProfile(result?.profile || result?.user || result?.data || null))
+      .catch(() => {});
+  }, []);
+
+  const sendCode = async () => {
+    if (!profile?.email) return;
+    if (captchaText.trim().length !== 5) { setError("Enter the 5-digit code shown above."); return; }
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const data = await apiFetch("/auth/forgot-password", {
+        method: "POST",
+        body: JSON.stringify({ email: profile.email, captchaId, captchaText: captchaText.trim() }),
+      });
+      setMessage(data?.message || "If this email is registered, a reset code was sent.");
+      setCodeSent(true);
+    } catch (e) {
+      setError(e.message || "Could not send the reset code.");
+      loadCaptcha();
+    } finally { setBusy(false); }
+  };
+
+  const resetPassword = async () => {
+    if (otp.trim().length !== 6) { setError("Enter the 6-digit code sent to your email."); return; }
+    if (newPassword.length < 8) { setError("New password must be at least 8 characters."); return; }
+    if (newPassword !== confirmPassword) { setError("New passwords do not match."); return; }
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const data = await apiFetch("/auth/reset-password", {
+        method: "POST",
+        body: JSON.stringify({ email: profile.email, otp: otp.trim(), newPassword }),
+      });
+      setMessage(data?.message || "Password changed successfully.");
+      setCodeSent(false); setOtp(""); setNewPassword(""); setConfirmPassword(""); setCaptchaText(""); loadCaptcha();
+    } catch (e) {
+      setError(e.message || "Password reset failed.");
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <section>
+      <PageHeading eyebrow="ACCOUNT / SETTINGS" title="SETTINGS." text="Manage your account security. Password changes use the same email code flow as the login page." />
+      <div className="settings-card">
+        <h3>CHANGE PASSWORD</h3>
+        <p>We send a 6-digit code to your account email{profile?.email ? ` (${profile.email})` : ""}. Enter the code plus your new password below.</p>
+        {!codeSent ? (
+          <>
+            <div className="settings-field">
+              <label>SECURITY CODE · 5 DIGITS</label>
+              <div className="account-captcha">
+                {captchaSvg ? <span className="captcha-img" dangerouslySetInnerHTML={{ __html: captchaSvg }} /> : <span>Loading code…</span>}
+                <input value={captchaText} onChange={(e) => setCaptchaText(e.target.value.replace(/\D/g, "").slice(0, 5))} placeholder="12345" inputMode="numeric" />
+                <button type="button" className="student-outline-btn" onClick={loadCaptcha}>REFRESH</button>
+              </div>
+            </div>
+            <button type="button" className="student-primary-btn" onClick={sendCode} disabled={busy}>{busy ? "SENDING…" : "SEND RESET CODE ↗"}</button>
+          </>
+        ) : (
+          <>
+            <div className="settings-field">
+              <label>CODE FROM EMAIL · 6 DIGITS</label>
+              <input value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="123456" inputMode="numeric" />
+            </div>
+            <div className="settings-field">
+              <label>NEW PASSWORD · MIN 8 CHARACTERS</label>
+              <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="New password" autoComplete="new-password" />
+            </div>
+            <div className="settings-field">
+              <label>CONFIRM NEW PASSWORD</label>
+              <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Repeat new password" autoComplete="new-password" />
+            </div>
+            <button type="button" className="student-primary-btn" onClick={resetPassword} disabled={busy}>{busy ? "CHANGING…" : "CHANGE PASSWORD ↗"}</button>
+            <button type="button" className="student-outline-btn" onClick={() => { setCodeSent(false); setOtp(""); setCaptchaText(""); loadCaptcha(); }}>BACK</button>
+          </>
+        )}
+        {error ? <p className="settings-msg error">{error}</p> : null}
+        {message ? <p className="settings-msg ok">{message}</p> : null}
+      </div>
+      <div className="settings-card">
+        <h3>YOUR ACCOUNT</h3>
+        <p>Email is the login identity and cannot be changed from here. For anything else, write to the CampusCode team.</p>
+        <div className="settings-field">
+          <label>EMAIL · READ ONLY</label>
+          <input value={profile?.email || ""} disabled />
+        </div>
+        <div className="settings-field">
+          <label>CAMPUSCODE ID</label>
+          <input value={profile?.campus_code_id || ""} disabled />
+        </div>
+        <a className="student-outline-btn" href="mailto:support@campuscode.co.in">CONTACT SUPPORT →</a>
+      </div>
+    </section>
+  );
+}
+
+/* =========================================================
+   v6 — TERMS AND CONDITIONS (Dec 7: same legal text as the
+   landing page modal, frontend/src/landing/SiteModals.jsx)
+========================================================= */
+function TermsPage() {
+  return (
+    <section>
+      <PageHeading eyebrow="CAMPUSCODE / LEGAL" title="TERMS AND CONDITIONS." text="The rules that apply when you use CampusCode." />
+      <div className="terms-body">
+        <p className="terms-updated">Last updated: December 2026</p>
+        <h3>1. Who can join</h3>
+        <p>CampusCode is free for students. You must be a currently enrolled college student (or a recent graduate) to join a hackathon. We may ask for a valid college email or student ID to verify you.</p>
+        <h3>2. Your account</h3>
+        <p>You are responsible for everything that happens under your account. Keep your password private and do not share your account. One account per person.</p>
+        <h3>3. Fair play</h3>
+        <p>Build your own work. Do not copy another team&apos;s project or pass off someone else&apos;s work as your own. Teams that break this can be disqualified, and their certificates revoked.</p>
+        <h3>4. Code of conduct</h3>
+        <p>Be respectful to other participants, organisers, and judges. No harassment, hate speech, or cheating. Organisers may remove anyone who breaks this, without a refund of any fee paid.</p>
+        <h3>5. Your submissions</h3>
+        <p>You keep full ownership of your project. By submitting, you allow CampusCode to show it on leaderboards, results pages, and social media posts for that event.</p>
+        <h3>6. Certificates</h3>
+        <p>Certificates are issued for participation and results, as shown on your profile. CampusCode may revoke a certificate if a submission is later found to break these terms.</p>
+        <h3>7. Your data</h3>
+        <p>We collect your name, email, college, and submissions to run the platform. We never sell your data. See our Privacy Policy for the full detail.</p>
+        <h3>8. Prizes and liability</h3>
+        <p>CampusCode is a student-run platform provided as-is. Prizes and goodies are as announced for each event. We may change an event&apos;s dates or rounds with notice. We are not liable for any loss from participating.</p>
+        <h3>9. Changes to these terms</h3>
+        <p>We may update these terms from time to time. The version on this page is the one that applies.</p>
+      </div>
+    </section>
+  );
+}
+
+/* =========================================================
    v6 — CERTIFICATES (Module 8: real issued certificates)
 ========================================================= */
 function CertificatesPage({ hackathonId }) {
@@ -1209,7 +1413,7 @@ function CertificatesPage({ hackathonId }) {
   );
 }
 
-function ProfilePage() {
+function ProfilePage({ navigate }) {
   const [profile, setProfile] = useState(null);
   const [form, setForm] = useState({ name: "", bio: "", skills: "", college_name: "" });
   const [editing, setEditing] = useState(false);
@@ -1217,6 +1421,7 @@ function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [stats, setStats] = useState(null);
 
   const load = async () => {
     setLoading(true);
@@ -1241,6 +1446,14 @@ function ProfilePage() {
   };
 
   useEffect(() => { load(); }, []);
+  // Real stats for the profile cards — same /student/dashboard source
+  // as the Overview page. No streak exists in the backend, so no
+  // streak card is shown.
+  useEffect(() => {
+    apiFetch("/student/dashboard")
+      .then((data) => setStats(data?.stats || {}))
+      .catch(() => {});
+  }, []);
 
   const skillSuggestions = [
     "HTML", "CSS", "JavaScript", "React", "Next.js", "Node.js",
@@ -1326,38 +1539,44 @@ function ProfilePage() {
   if (error && !profile) return <ErrorState message={error} retry={load} />;
   if (!profile) return <EmptyState title="PROFILE NOT FOUND" text="The backend returned no profile for this account." />;
 
-  const fields = [
-    ["NAME", profile.name],
-    ["EMAIL", profile.email],
-    ["ROLE", profile.role],
-    ["CAMPUSCODE ID", profile.campus_code_id],
-    ["COLLEGE", profile.college_name || "Not set"],
-    ["BIO", profile.bio],
-    ["SKILLS", Array.isArray(profile.skills) ? profile.skills.join(", ") : profile.skills],
-  ];
+  const skillsText = Array.isArray(profile.skills) ? profile.skills.join(", ") : (profile.skills || "");
 
   return (
     <section>
       <PageHeading
-        eyebrow="ACCOUNT / BACKEND PROFILE"
-        title="YOUR PROFILE."
-        text="Edit your student profile and save the changes directly to the CampusCode backend."
+        eyebrow="ACCOUNT / YOUR DETAILS"
+        title="MY PROFILE."
+        text="Your CampusCode profile, pulled live from the backend. Edit your details or change your password from here."
       />
 
       {!editing ? (
         <>
-          <div className="profile-grid">
-            {fields.map(([label, field]) => (
-              <div className="profile-field" key={label}>
-                <span>{label}</span>
-                <strong>{value(field)}</strong>
-              </div>
-            ))}
+          <div className="profile-head">
+            <StudentAvatar name={value(profile.name, "Student")} size={76} />
+            <div>
+              <span>STUDENT</span>
+              <h2>{value(profile.name)}</h2>
+              <p>{value(profile.email)}</p>
+            </div>
           </div>
-
+          <div className="profile-grid">
+            <div className="profile-field"><span>CAMPUSCODE ID</span><strong>{value(profile.campus_code_id)}</strong></div>
+            <div className="profile-field"><span>ROLE</span><strong>{value(profile.role)}</strong></div>
+            <div className="profile-field"><span>COLLEGE</span><strong>{value(profile.college_name, "Not set")}</strong></div>
+            <div className="profile-field"><span>ACCOUNT</span><strong>{profile.is_active === undefined ? "—" : profile.is_active ? "ACTIVE" : "INACTIVE"}</strong></div>
+            {profile.bio ? (<div className="profile-field"><span>BIO</span><strong>{value(profile.bio)}</strong></div>) : null}
+            {skillsText ? (<div className="profile-field"><span>SKILLS</span><strong>{skillsText}</strong></div>) : null}
+          </div>
+          <div className="student-stats-grid profile-stats">
+            <div className="student-stat-card"><span>EVENTS JOINED</span><strong>{value(stats?.registered ?? stats?.registered_count, 0)}</strong><small>FROM BACKEND</small></div>
+            <div className="student-stat-card"><span>CERTIFICATES</span><strong>{value(stats?.certificates ?? stats?.certificate_count, 0)}</strong><small>FROM BACKEND</small></div>
+          </div>
           <div className="profile-edit-actions">
-            <button className="profile-edit-btn" onClick={() => { setEditing(true); setMessage(""); }}>
+            <button className="student-primary-btn" onClick={() => { setEditing(true); setMessage(""); }}>
               EDIT PROFILE ↗
+            </button>
+            <button className="student-outline-btn" onClick={() => navigate?.("Settings")}>
+              CHANGE PASSWORD
             </button>
           </div>
         </>
@@ -4578,7 +4797,7 @@ function OfficialCommunicationPage() {
 
 
 function HelpSupportPage() {
-  return <section><PageHeading eyebrow="HELP / SUPPORT" title="HELP & SUPPORT." text="Start with the guide and FAQs. If you still need help, use the official communication channel or contact your organizer." /><div className="student-support-grid"><div className="student-support-card"><span>01</span><h3>Student Guide</h3><p>Learn how the CampusCode workflow works from joining a hackathon through results.</p><button className="student-outline-btn" onClick={() => window.dispatchEvent(new CustomEvent("campuscode:navigate", { detail: "Student Guide" }))}>OPEN GUIDE →</button></div><div className="student-support-card"><span>02</span><h3>FAQs</h3><p>Find answers about teams, rounds, submissions, AI assistance and communication.</p><button className="student-outline-btn" onClick={() => window.dispatchEvent(new CustomEvent("campuscode:navigate", { detail: "Student Guide" }))}>VIEW FAQ →</button></div><div className="student-support-card"><span>03</span><h3>Official WhatsApp</h3><p>Follow the official CampusCode channel for announcements and important updates.</p><a className="student-outline-btn" href="https://whatsapp.com/channel/0029Vb8gR7TEVccLc1pW4O2d" target="_blank" rel="noreferrer">OPEN CHANNEL →</a></div></div></section>;
+  return <section><PageHeading eyebrow="HELP / SUPPORT" title="HELP & SUPPORT." text="Start with the guide and FAQs. If you still need help, use the official communication channel or contact your organizer." /><div className="student-support-grid"><div className="student-support-card"><span>01</span><h3>Student Guide</h3><p>Learn how the CampusCode workflow works from joining a hackathon through results.</p><button className="student-outline-btn" onClick={() => window.dispatchEvent(new CustomEvent("campuscode:navigate", { detail: "Student Guide" }))}>OPEN GUIDE →</button></div><div className="student-support-card"><span>02</span><h3>FAQs</h3><p>Find answers about teams, rounds, submissions, AI assistance and communication.</p><button className="student-outline-btn" onClick={() => window.dispatchEvent(new CustomEvent("campuscode:navigate", { detail: "Student Guide" }))}>VIEW FAQ →</button></div><div className="student-support-card"><span>03</span><h3>Official WhatsApp</h3><p>Follow the official CampusCode channel for announcements and important updates.</p><a className="student-outline-btn" href="https://whatsapp.com/channel/0029Vb8gR7TEVccLc1pW4O2d" target="_blank" rel="noreferrer">OPEN CHANNEL →</a></div><div className="student-support-card"><span>04</span><h3>Email Support</h3><p>Write to the CampusCode team for account, certificate or event help.</p><a className="student-outline-btn" href="mailto:support@campuscode.co.in">support@campuscode.co.in →</a></div></div></section>;
 }
 
 function StudentRoundsPage({ hackathonId, event, initialRound }) {
@@ -5411,6 +5630,13 @@ function StudentPanel() {
     ["Profile", <UserCircle size={16} strokeWidth={1.8} />],
   ];
   const handleNav = (label) => { setActiveNav(label); setSelectedHackathon(null); requestAnimationFrame(() => { const main = document.querySelector(".student-main"); if (main) main.scrollTo({ top: 0, behavior: "smooth" }); }); };
+  // Help & Support cards dispatch this event to open the Guide — without
+  // this listener those buttons did nothing.
+  useEffect(() => {
+    const go = (event) => { if (typeof event?.detail === "string") handleNav(event.detail); };
+    window.addEventListener("campuscode:navigate", go);
+    return () => window.removeEventListener("campuscode:navigate", go);
+  }, []);
   // Open an event's hub. Per-event pages (rounds, team, results,
   // leaderboard) are hub tabs now, not top-level nav items.
   const openHub = (item, tab = "overview") => {
@@ -5449,30 +5675,31 @@ function StudentPanel() {
     return String(nav || "").toLowerCase().replace(/[^a-z]/g, "");
   };
   const dockNav = useStudentNavigation(dockViewFor(activeNav));
-  // Bug 2 (Dec 7): Digital QR and Account both open the Digital Card view,
-  // but the ported Dock's getSelection("digital-id") always returns
-  // {id: "digital-qr"}, so Account could never show as active — clicking it
-  // lit up Digital QR instead, which read as "the button does nothing".
-  // Remember which of the two was last clicked and override `selected`
-  // so the clicked item is the one that highlights.
-  const [dockDigitalId, setDockDigitalId] = useState(null);
+  // Dec 7 — Account menu: Digital QR opens the Digital Card view,
+  // Account opens the Account menu. The Account pill highlights while
+  // the menu or any of its sub-pages (Profile, Certificates, Settings,
+  // Terms, Help & Support, Guide) is open; Digital QR highlights only
+  // for the Digital Card view. (Replaces the dockDigitalId workaround
+  // from HEAD 8188b517, same visible behaviour, simpler state.)
+  const ACCOUNT_VIEWS = ["Account", "Profile", "Certificates", "Settings", "Terms", "Help & Support", "Student Guide"];
   const dockNavigation = {
     ...dockNav,
     selected:
-      activeNav === "Digital Card" && dockDigitalId
-        ? { id: dockDigitalId, group: true }
-        : dockNav.selected,
+      activeNav === "Digital Card"
+        ? { id: "digital-qr", group: true }
+        : ACCOUNT_VIEWS.includes(activeNav)
+          ? { id: "account", group: true }
+          : dockNav.selected,
     navigate: (_href, next) => {
       dockNav.setToolsOpen(false);
-      if (next?.id === "digital-qr" || next?.id === "account") setDockDigitalId(next.id);
-      else setDockDigitalId(null);
       if (next?.tool === "ideacheck") handleNav("IdeaCheck AI");
       else if (next?.tool === "rulebot") handleNav("RuleBot AI");
       else if (next?.id === "overview") handleNav("Overview");
       else if (next?.id === "explore") handleNav("Events");
       else if (next?.id === "my-events") handleNav("My Events");
       else if (next?.id === "hackmate") handleNav("HackMate AI");
-      else if (next?.id === "digital-qr" || next?.id === "account") handleNav("Digital Card");
+      else if (next?.id === "digital-qr") handleNav("Digital Card");
+      else if (next?.id === "account") handleNav("Account");
     },
   };
 
@@ -5489,7 +5716,10 @@ function StudentPanel() {
   if (activeNav === "Help & Support") content = <HelpSupportPage />;
   if (activeNav === "Digital Card") content = <DigitalCard />;
   if (activeNav === "Certificates") content = <CertificatesPage />;
-  if (activeNav === "Profile") content = <ProfilePage />;
+  if (activeNav === "Account") content = <AccountMenu navigate={handleNav} />;
+  if (activeNav === "Profile") content = <ProfilePage navigate={handleNav} />;
+  if (activeNav === "Settings") content = <SettingsPage />;
+  if (activeNav === "Terms") content = <TermsPage />;
 
   return (
     <div className="student-panel">
