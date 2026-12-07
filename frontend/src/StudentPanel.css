@@ -92,6 +92,7 @@ html,body,#root{background:#f8f8f5;color:#111}
 
 .student-brand .cc-mark,
 .student-mobile-brand .cc-mark,
+.student-topbar-brand .cc-mark,
 .student-empty .cc-mark{
   display:inline-flex !important;
   align-items:center !important;
@@ -105,6 +106,7 @@ html,body,#root{background:#f8f8f5;color:#111}
 
 .student-brand .cc-mark span,
 .student-mobile-brand .cc-mark span,
+.student-topbar-brand .cc-mark span,
 .student-empty .cc-mark span{
   display:block !important;
   width:7px !important;
@@ -116,24 +118,29 @@ html,body,#root{background:#f8f8f5;color:#111}
 
 .student-brand .cc-mark span:nth-child(1),
 .student-mobile-brand .cc-mark span:nth-child(1),
+.student-topbar-brand .cc-mark span:nth-child(1),
 .student-empty .cc-mark span:nth-child(1){background:#111 !important}
 
 .student-brand .cc-mark span:nth-child(2),
 .student-mobile-brand .cc-mark span:nth-child(2),
+.student-topbar-brand .cc-mark span:nth-child(2),
 .student-empty .cc-mark span:nth-child(2){background:#7566ff !important}
 
 .student-brand .cc-mark span:nth-child(3),
 .student-mobile-brand .cc-mark span:nth-child(3),
+.student-topbar-brand .cc-mark span:nth-child(3),
 .student-empty .cc-mark span:nth-child(3){background:#8bcf19 !important}
 
 .student-brand .cc-mark-small,
-.student-mobile-brand .cc-mark-small{
+.student-mobile-brand .cc-mark-small,
+.student-topbar-brand .cc-mark-small{
   height:22px !important;
   gap:3px !important;
 }
 
 .student-brand .cc-mark-small span,
-.student-mobile-brand .cc-mark-small span{
+.student-mobile-brand .cc-mark-small span,
+.student-topbar-brand .cc-mark-small span{
   width:5px !important;
   height:21px !important;
 }

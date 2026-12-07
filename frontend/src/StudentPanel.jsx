@@ -5449,10 +5449,23 @@ function StudentPanel() {
     return String(nav || "").toLowerCase().replace(/[^a-z]/g, "");
   };
   const dockNav = useStudentNavigation(dockViewFor(activeNav));
+  // Bug 2 (Dec 7): Digital QR and Account both open the Digital Card view,
+  // but the ported Dock's getSelection("digital-id") always returns
+  // {id: "digital-qr"}, so Account could never show as active — clicking it
+  // lit up Digital QR instead, which read as "the button does nothing".
+  // Remember which of the two was last clicked and override `selected`
+  // so the clicked item is the one that highlights.
+  const [dockDigitalId, setDockDigitalId] = useState(null);
   const dockNavigation = {
     ...dockNav,
+    selected:
+      activeNav === "Digital Card" && dockDigitalId
+        ? { id: dockDigitalId, group: true }
+        : dockNav.selected,
     navigate: (_href, next) => {
       dockNav.setToolsOpen(false);
+      if (next?.id === "digital-qr" || next?.id === "account") setDockDigitalId(next.id);
+      else setDockDigitalId(null);
       if (next?.tool === "ideacheck") handleNav("IdeaCheck AI");
       else if (next?.tool === "rulebot") handleNav("RuleBot AI");
       else if (next?.id === "overview") handleNav("Overview");
