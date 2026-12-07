@@ -1107,6 +1107,7 @@ function AccountMenu({ navigate }) {
   return (
     <section>
       <PageHeading eyebrow="ACCOUNT / MENU" title="ACCOUNT." text="Your profile, certificates, settings and help — everything about your account in one place." />
+      <div className="account-layout">
       <div className="account-menu">
         <div className="account-menu-head">
           <StudentAvatar name={value(profile?.name, "Student")} size={56} />
@@ -1122,6 +1123,15 @@ function AccountMenu({ navigate }) {
             <ChevronRight size={18} strokeWidth={1.8} />
           </button>
         ))}
+      </div>
+        <aside className="account-quote-card">
+          <img src="/account-3am.webp" alt="A student building late at night" />
+          <div className="account-quote-body">
+            <p className="account-quote">3 AM. An idea that won&apos;t let you sleep.</p>
+            <p className="account-quote-sub">That&apos;s where every great build begins.</p>
+            <p className="account-quote-foot">BUILD. COMPETE. SHIP. — CAMPUSCODE</p>
+          </div>
+        </aside>
       </div>
     </section>
   );
