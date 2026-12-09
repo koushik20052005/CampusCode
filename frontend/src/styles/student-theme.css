@@ -1,0 +1,267 @@
+/* Student panel theme toggle — dark / light.
+   The panel's default (light) theme lives in StudentPanel.css and
+   student-navigation.css and is untouched. These rules only apply when the
+   .dark class is on the .student-panel root, and only invert the panel —
+   never the landing page, and never the starting splash (its CSS is
+   self-contained under .starting-splash and no rule here targets it).
+   Imported AFTER StudentPanel.css / StudentNavigation CSS so it wins the
+   cascade; !important is used only where the light theme itself uses it. */
+
+/* ---------- Toggle button (light base, mirrors .student-top-notification) ---------- */
+.student-top-theme{
+  position:relative; width:38px; height:38px; min-width:38px; padding:0;
+  display:inline-flex; align-items:center; justify-content:center;
+  border:1px solid #deded8; border-radius:8px; background:#fff; color:#666;
+  cursor:pointer; transition:.2s ease;
+}
+.student-top-theme:hover{ color:#111; border-color:#a7d94b; background:#f8fcef; transform:translateY(-1px); }
+.student-top-theme:active{ transform:translateY(0) scale(.98); }
+.student-top-theme:focus-visible{ outline:2px solid #a7d94b; outline-offset:3px; }
+@media (max-width: 700px){ .student-top-theme{ width:34px; min-width:34px; height:34px; border-radius:7px; } }
+
+/* ---------- Shell ---------- */
+/* NOTE: the light theme forces several of these with !important
+   (StudentPanel.css: .student-panel, .student-main, .student-page-heading h1,
+   and the .student-hero/.student-stat-card/... card block), so the dark
+   overrides below need !important too — same declarations, dark values. */
+.student-panel.dark{ background:#070707 !important; color:#f4f4ef !important; }
+.student-panel.dark .student-main{ background:#070707 !important; color:#f4f4ef; }
+.student-panel.dark .student-topbar{
+  background:rgba(7,7,7,.88) !important;
+  border-bottom:1px solid rgba(255,255,255,.08) !important;
+}
+.student-panel.dark .student-topbar-brand span{ color:#666; }
+.student-panel.dark .student-topbar-brand strong{ color:#f4f4ef; }
+.student-panel.dark .topbar-user{ color:#aaa; }
+.student-panel.dark .student-top-notification,
+.student-panel.dark .student-top-theme,
+.student-panel.dark .campus-refresh-button{
+  background:#151515; border-color:#2b2b2b; color:#aaa;
+}
+.student-panel.dark .student-top-notification:hover,
+.student-panel.dark .student-top-theme:hover,
+.student-panel.dark .campus-refresh-button:hover{
+  color:#fff; border-color:#a7d94b; background:#1b1b1b;
+}
+.student-panel.dark .student-top-notification i{ border-color:#151515; }
+.student-panel.dark .logout-btn-topbar,
+.student-panel.dark .student-top-actions .logout-btn{
+  background:transparent; border-color:#2b2b2b; color:#aaa;
+}
+.student-panel.dark .logout-btn-topbar:hover,
+.student-panel.dark .student-top-actions .logout-btn:hover{ color:#fff; border-color:#555; }
+/* Mobile topbar is already dark (#080808) — nothing to invert. */
+
+/* ---------- Content text (scoped to .student-content so the splash is untouched) ---------- */
+.student-panel.dark .student-content{ color:#e8e8e3; }
+.student-panel.dark .student-content h1,
+.student-panel.dark .student-content h2,
+.student-panel.dark .student-content h3,
+.student-panel.dark .student-content h4{ color:#f4f4ef !important; }
+/* Overview eyebrow ("STUDENT WORKSPACE / LIVE") — light theme sets olive. */
+.student-panel.dark .student-content .student-page-heading>div:first-child>span{ color:#a7f37a; }
+.student-panel.dark .student-content p{ color:#a9a9a2; }
+.student-panel.dark .student-content .student-panel-title span,
+.student-panel.dark .student-content .student-panel-title button,
+.student-panel.dark .student-content .account-menu-head strong,
+.student-panel.dark .student-content .account-menu-row strong,
+.student-panel.dark .student-content .hackathon-card-top,
+.student-panel.dark .student-content .hackathon-card h2,
+.student-panel.dark .student-content .hackathon-data small,
+.student-panel.dark .student-content .hackathon-data span,
+.student-panel.dark .student-content .student-stat-card span,
+.student-panel.dark .student-content .student-stat-card small,
+.student-panel.dark .student-content .student-counter span,
+.student-panel.dark .student-content .registration-card h2,
+.student-panel.dark .student-content .registration-card>div,
+.student-panel.dark .student-content .registration-detail-head span,
+.student-panel.dark .student-content .profile-field span,
+.student-panel.dark .student-content .profile-grid .profile-field strong,
+.student-panel.dark .student-content .profile-head h2,
+.student-panel.dark .student-content .settings-field label,
+.student-panel.dark .student-content .settings-card h3,
+.student-panel.dark .student-content .match-card h3,
+.student-panel.dark .student-content .match-card span,
+.student-panel.dark .student-content .notification-full time,
+.student-panel.dark .student-content .notification-mini small,
+.student-panel.dark .student-content .notification-mini time,
+.student-panel.dark .student-content .digital-id-data span,
+.student-panel.dark .student-content .digital-id-footer,
+.student-panel.dark .student-content .digital-id-qr-wrap span,
+.student-panel.dark .student-content .terms-body h3,
+.student-panel.dark .student-content .student-guide-card h3,
+.student-panel.dark .student-content .student-support-card h3,
+.student-panel.dark .student-content .student-feature-card h2,
+.student-panel.dark .student-content .student-guide-hero h2,
+.student-panel.dark .student-content .student-communication-hero h2,
+.student-panel.dark .student-content .student-empty span,
+.student-panel.dark .student-content .student-empty strong,
+.student-panel.dark .student-content .student-team-head h2,
+.student-panel.dark .student-content .student-team-help-card strong,
+.student-panel.dark .student-content .team-detail span,
+.student-panel.dark .student-content .student-result-title-row h3,
+.student-panel.dark .student-content .student-round-notice strong,
+.student-panel.dark .student-content .student-result-rank strong,
+.student-panel.dark .student-content .student-result-score strong,
+.student-panel.dark .student-content .student-leaderboard-row strong,
+.student-panel.dark .student-content .student-leaderboard-row b,
+.student-panel.dark .student-content .student-team-next-stats strong,
+.student-panel.dark .student-content .quiz-stat-card strong,
+.student-panel.dark .student-content .student-info-list > div > strong,
+.student-panel.dark .student-content .student-member-row > div:nth-child(2) strong{ color:#c9c9c2; }
+
+/* ---------- Cards & surfaces ---------- */
+.student-panel.dark .student-content [class*="-card"],
+.student-panel.dark .student-content [class*="-shell"],
+.student-panel.dark .student-content [class*="-modal"],
+.student-panel.dark .student-content [class*="-toolbar"],
+.student-panel.dark .student-content [class*="-wrap"],
+.student-panel.dark .student-content [class*="-field"],
+.student-panel.dark .student-content [class*="-workspace"],
+.student-panel.dark .student-content [class*="-notice"],
+.student-panel.dark .student-content .account-menu,
+.student-panel.dark .student-content .account-menu-row,
+.student-panel.dark .student-content .terms-body,
+.student-panel.dark .student-content .notification-full,
+.student-panel.dark .student-content .rulebot-bubble,
+.student-panel.dark .student-content .ideacheck-textarea,
+.student-panel.dark .student-content .ideacheck-results,
+.student-panel.dark .student-content .student-team-name-input,
+.student-panel.dark .student-content .student-data-select,
+.student-panel.dark .student-content .student-empty,
+.student-panel.dark .student-content .student-state,
+.student-panel.dark .student-content .student-communication-hero,
+.student-panel.dark .student-content .student-guide-hero,
+.student-panel.dark .student-content .student-results-list,
+.student-panel.dark .student-content .student-leaderboard-list,
+.student-panel.dark .student-content .student-round-approval,
+.student-panel.dark .student-content .student-round-flow-node,
+.student-panel.dark .student-content .student-round-submitted-details,
+.student-panel.dark .student-content .student-round-reject,
+.student-panel.dark .student-content .student-round-submitted,
+.student-panel.dark .student-content .student-team-layout,
+.student-panel.dark .student-content .student-team-create-layout,
+.student-panel.dark .student-content .student-team-create-form,
+.student-panel.dark .student-content .student-team-danger-zone,
+.student-panel.dark .student-content .team-detail,
+.student-panel.dark .student-content .student-info-list,
+.student-panel.dark .student-content .student-feedback-row,
+.student-panel.dark .student-content .student-winner-badge,
+.student-panel.dark .student-content .student-completed-stamp,
+.student-panel.dark .student-content .student-history-lock,
+.student-panel.dark .student-content .student-member-row,
+.student-panel.dark .student-content .student-leaderboard-row,
+.student-panel.dark .student-content .student-result-row,
+.student-panel.dark .student-content .student-result-feedback,
+.student-panel.dark .student-content .student-result-rank,
+.student-panel.dark .student-content .student-result-score,
+.student-panel.dark .student-content .student-result-status,
+.student-panel.dark .student-content .student-result-title-row,
+.student-panel.dark .student-content .student-round-status,
+.student-panel.dark .student-content .student-round-status-row,
+.student-panel.dark .student-content .student-round-flow-num,
+.student-panel.dark .student-content .student-round-flow-sub,
+.student-panel.dark .student-content .enrich-empty,
+.student-panel.dark .student-content .identity-check,
+.student-panel.dark .student-content .identity-actions,
+.student-panel.dark .student-content .student-agreement-check,
+.student-panel.dark .student-content .student-agreement-points,
+.student-panel.dark .student-content .student-agreement-intro,
+.student-panel.dark .student-content .cert-mock-inner,
+.student-panel.dark .student-content .cert-seal,
+.student-panel.dark .student-content .cert-soon-list,
+.student-panel.dark .student-content .dashboard-current-details,
+.student-panel.dark .student-content .current-event,
+.student-panel.dark .student-content .current-event-meta,
+.student-panel.dark .student-content .notification-mini,
+.student-panel.dark .student-content .notification-mini-list,
+.student-panel.dark .student-content .student-guide-faq-row,
+.student-panel.dark .student-content .student-guide-list,
+.student-panel.dark .student-content .student-team-control-form,
+.student-panel.dark .student-content .student-team-head,
+.student-panel.dark .student-content .student-team-mini-stamp,
+.student-panel.dark .student-content .student-team-next-stats,
+.student-panel.dark .student-content .student-round-form,
+.student-panel.dark .student-content .student-team-selector-card,
+.student-panel.dark .student-content .student-team-next-card{
+  background:#0b0b0b !important; border-color:rgba(255,255,255,.08) !important; color:#e8e8e3 !important;
+}
+/* Overview hero — the light theme forces it white twice (its own gradient
+   rule AND the !important card block below), so it needs an explicit dark
+   gradient here; the "already dark" comment above was wrong. */
+.student-panel.dark .student-content .student-hero{
+  background:linear-gradient(120deg,#0c0c0c,#111 60%,#090909) !important;
+  border-color:rgba(255,255,255,.08) !important;
+}
+.student-panel.dark .student-content .student-hero:after{
+  background:radial-gradient(circle at 75% 45%,rgba(167,243,122,.12),transparent 30%);
+}
+.student-panel.dark .student-content .student-hero-copy>span{ color:#a7f37a; }
+/* Discover-events section wrapper + card text — the wrapper class has no
+   "-card" in it so the card block above misses it; the card title/eyebrow
+   have direct light colour rules, so they need direct dark ones too. */
+.student-panel.dark .student-content .student-dashboard-discover{
+  background:#0b0b0b !important; border-color:rgba(255,255,255,.08) !important; color:#e8e8e3 !important;
+}
+.student-panel.dark .student-content .student-discover-card strong{ color:#f4f4ef; }
+.student-panel.dark .student-content .student-discover-card span,
+.student-panel.dark .student-content .student-discover-card small{ color:#a9a9a2; }
+.student-panel.dark .student-content .account-menu-row{ border-bottom-color:rgba(255,255,255,.06); }
+.student-panel.dark .student-content .account-menu-row:last-child{ border-bottom-color:transparent; }
+
+/* ---------- Inputs ---------- */
+.student-panel.dark .student-content input,
+.student-panel.dark .student-content textarea,
+.student-panel.dark .student-content select{
+  background:#151515; border-color:#2b2b2b; color:#f4f4ef;
+}
+.student-panel.dark .student-content input::placeholder,
+.student-panel.dark .student-content textarea::placeholder{ color:#666; }
+.student-panel.dark .student-content input:disabled,
+.student-panel.dark .student-content textarea:disabled{ background:#101010; color:#777; }
+
+/* ---------- Outline-style buttons ---------- */
+.student-panel.dark .student-content .student-outline-btn,
+.student-panel.dark .student-content .back-btn,
+.student-panel.dark .student-content .profile-cancel-btn,
+.student-panel.dark .student-content .notif-mark-one,
+.student-panel.dark .student-content .hackmate-add-btn,
+.student-panel.dark .student-content .profile-edit-btn,
+.student-panel.dark .student-content .rulebot-suggestions button,
+.student-panel.dark .student-content .student-guide-faq-row button,
+.student-panel.dark .student-content .identity-actions button,
+.student-panel.dark .student-content .rulebot-input button,
+.student-panel.dark .student-content .profile-skill-suggestions button,
+.student-panel.dark .student-content .student-discover-card button,
+.student-panel.dark .student-content .student-panel-title button{
+  background:#151515; border-color:#2b2b2b; color:#ddd;
+}
+.student-panel.dark .student-content .student-outline-btn:hover,
+.student-panel.dark .student-content .back-btn:hover,
+.student-panel.dark .student-content .profile-cancel-btn:hover,
+.student-panel.dark .student-content .notif-mark-one:hover{
+  color:#fff; border-color:#555;
+}
+/* Lime primary buttons and danger buttons keep their own colours. */
+
+/* ---------- Floating Dock ---------- */
+.student-panel.dark .student-dock{
+  background:rgba(18,18,20,.94);
+  border-color:rgba(255,255,255,.14);
+  box-shadow:0 8px 28px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.06);
+}
+.student-panel.dark .student-dock .student-dock-control{ color:#b9b9b9; }
+.student-panel.dark .student-dock .student-dock-control:hover{
+  color:#fff; background:rgba(255,255,255,.06);
+}
+.student-panel.dark .student-dock-tools{
+  background:#141414; border-color:rgba(255,255,255,.12);
+  box-shadow:0 8px 24px rgba(0,0,0,.5);
+}
+.student-panel.dark .student-dock-tools a{ color:#c9c9c2; }
+.student-panel.dark .student-dock-tools a:is(:hover, [aria-current]){
+  background:#241f3d; color:#b3a5ff;
+}
+.student-panel.dark .student-dock-tooltip{
+  background:#1c1c1e; color:#e8e8e3; border-color:rgba(255,255,255,.1);
+}

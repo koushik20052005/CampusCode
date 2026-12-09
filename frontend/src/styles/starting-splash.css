@@ -1,0 +1,77 @@
+/* Starting splash — intro card sequence, copied verbatim from the
+   campuscode-starting-animation-preview artifact and scoped under
+   .starting-splash so it can never collide with the panel's own CSS.
+   Dark #090909 starfield in every theme — the panel theme toggle does not
+   touch this overlay. */
+.starting-splash{
+  --seq-ink:#ffffff; --seq-muted:#b9b9b0; --seq-line:rgba(255,255,255,.3); --seq-track:rgba(255,255,255,.16);
+  --ghost-w:rgba(255,255,255,.055);
+  --violet:#7566ff; --lime:#a7d94b; --bright:#b8e62e;
+  position:fixed; inset:0; z-index:9999; overflow:hidden;
+  background:#090909; color:#fff;
+  container-type:inline-size;
+  transition:opacity .45s ease;
+}
+.starting-splash.leaving{opacity:0; pointer-events:none}
+.starting-splash .stars{position:absolute;inset:0;z-index:0;pointer-events:none}
+.starting-splash .stars span{position:absolute;border-radius:50%;background:#fff}
+
+/* Cards */
+.starting-splash .card{
+  position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;
+  padding:30px 24px 56px;
+  opacity:0;visibility:hidden;transform:translateY(14px) scale(1.03);
+  transition:opacity .32s ease, transform .45s cubic-bezier(.22,1,.36,1), visibility 0s linear .32s;
+}
+.starting-splash .card.active{opacity:1;visibility:visible;transform:none;z-index:2;transition:opacity .32s ease, transform .45s cubic-bezier(.22,1,.36,1)}
+.starting-splash .card-tag{align-self:flex-start;display:inline-flex;align-items:center;font-family:'DM Mono',monospace;font-size:10.5px;letter-spacing:.15em;text-transform:uppercase;color:var(--seq-muted)}
+.starting-splash .tag-dot{width:7px;height:7px;border-radius:50%;background:var(--violet);margin-right:8px;flex-shrink:0}
+.starting-splash .card-center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;width:100%;position:relative;text-align:center}
+.starting-splash .card-pill{border:1px solid var(--seq-line);border-radius:999px;padding:7px 14px;font-family:'DM Mono',monospace;font-size:10.5px;letter-spacing:.15em;text-transform:uppercase;color:var(--seq-muted);white-space:nowrap}
+
+.starting-splash .word-wrap{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
+.starting-splash .ghost{
+  position:absolute;top:50%;left:50%;white-space:nowrap;pointer-events:none;
+  font-weight:900;line-height:.98;letter-spacing:-.02em;color:var(--ghost-w);
+  font-size:150px;font-size:32cqw;
+  transform:translate(-50%,-50%) scale(1.07);
+  transition:transform 1.1s cubic-bezier(.22,1,.36,1);
+}
+.starting-splash .ghost.is-compete{font-size:110px;font-size:23.5cqw;color:rgba(117,102,255,.13)}
+.starting-splash .ghost.is-ship{color:rgba(167,217,75,.09)}
+.starting-splash .card.active .ghost{transform:translate(-50%,-50%) scale(1)}
+.starting-splash .big-word{
+  position:relative;z-index:1;margin:0;font-weight:900;line-height:.98;letter-spacing:-.02em;color:var(--seq-ink);
+  font-size:74px;font-size:20cqw;
+}
+.starting-splash .big-word.is-compete{font-size:52px;font-size:14.5cqw;color:transparent;-webkit-text-stroke:1.8px var(--violet)}
+.starting-splash .big-word .dot-lime{color:var(--lime)}
+.starting-splash .big-word .dot-violet{color:var(--violet);-webkit-text-stroke:0}
+.starting-splash .big-word .dot-bright{color:var(--bright)}
+.starting-splash .underline{height:5px;border-radius:99px;width:150px;width:26cqw;min-width:88px;max-width:190px;transform:scaleX(0);transform-origin:center;transition:transform .5s cubic-bezier(.22,1,.36,1) .12s}
+.starting-splash .card.active .underline{transform:scaleX(1)}
+.starting-splash .bar-lime{background:var(--lime)}
+.starting-splash .bar-violet{background:var(--violet)}
+.starting-splash .bar-bright{background:var(--bright)}
+
+/* Brand card */
+.starting-splash .brand-logo{height:56px;width:auto;display:block}
+.starting-splash .slash-1{fill:#ffffff}
+.starting-splash .slash-2{fill:#7566ff}
+.starting-splash .slash-3{fill:#a7d94b}
+.starting-splash .wordmark{font-weight:900;line-height:.98;letter-spacing:-.02em;color:var(--seq-ink);font-size:32px;font-size:8.2cqw;white-space:nowrap}
+.starting-splash .brand-line{margin:0;font-family:'DM Mono',monospace;font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--seq-muted)}
+
+/* 4-segment progress bar */
+.starting-splash .segments{position:absolute;left:24px;right:24px;bottom:22px;z-index:5;display:flex;gap:6px;transition:opacity .3s ease}
+.starting-splash.dash-on .segments{opacity:0}
+.starting-splash .segm{flex:1;height:4px;border-radius:99px;background:var(--seq-track);overflow:hidden}
+.starting-splash .segm-fill{display:block;height:100%;width:0;border-radius:99px;transition:width .45s ease}
+.starting-splash .segm.on .segm-fill{width:100%}
+.starting-splash .segm-fill.c-lime{background:var(--lime)}
+.starting-splash .segm-fill.c-violet{background:var(--violet)}
+.starting-splash .segm-fill.c-bright{background:var(--bright)}
+
+@media (prefers-reduced-motion: reduce){
+  .starting-splash *, .starting-splash *::before, .starting-splash *::after{animation-duration:.01s !important;animation-iteration-count:1 !important;transition-duration:.01s !important}
+}

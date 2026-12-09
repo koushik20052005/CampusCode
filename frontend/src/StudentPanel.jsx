@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Trophy, Clock3, Users, FolderGit2, Send, Code2,
   Sparkles, Bell, IdCard, UserCircle, Bot, ExternalLink, Link as LinkIcon,
   LoaderCircle, CheckCircle2, Terminal, Award, Zap, Settings, FileText,
-  HelpCircle, BookOpen, ChevronRight
+  HelpCircle, BookOpen, ChevronRight, Sun, Moon
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import "./StudentPanel.css";
@@ -12,6 +12,11 @@ import CampusCodeLoader from "./components/ui/CampusCodeLoader";
 import CampusCodeRefresh from "./components/ui/CampusCodeRefresh";
 import StudentNavigation, { useStudentNavigation } from "./components/StudentNavigation";
 import { useLiveNotifications, NotificationToasts } from "./notifications";
+import StartingSplash from "./components/StartingSplash";
+import "./styles/starting-splash.css";
+// Theme overrides last so they win the cascade over StudentPanel.css
+// and the Dock's own CSS.
+import "./styles/student-theme.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
@@ -5609,6 +5614,20 @@ function EventHub({ event, tab, setTab, onBack, onGoToHackMate }) {
 function StudentPanel() {
   const navigate = useNavigate();
   const [activeNav, setActiveNav] = useState("Overview");
+  // Starting splash: plays once per mount, then fades to the dashboard
+  // (rendered underneath from the start).
+  const [splashDone, setSplashDone] = useState(false);
+  // Theme toggle: light by default, persisted across reloads.
+  const [darkTheme, setDarkTheme] = useState(() => {
+    try { return localStorage.getItem("campuscode-theme") === "dark"; } catch { return false; }
+  });
+  const toggleTheme = () => {
+    setDarkTheme((current) => {
+      const next = !current;
+      try { localStorage.setItem("campuscode-theme", next ? "dark" : "light"); } catch { /* private mode */ }
+      return next;
+    });
+  };
   const [selectedHackathon, setSelectedHackathon] = useState(null);
   const [hubTab, setHubTab] = useState("overview");
   const [syncedId, setSyncedId] = useSyncedHackathon();
@@ -5732,7 +5751,8 @@ function StudentPanel() {
   if (activeNav === "Terms") content = <TermsPage />;
 
   return (
-    <div className="student-panel">
+    <div className={darkTheme ? "student-panel dark" : "student-panel"}>
+      {!splashDone ? <StartingSplash onDone={() => setSplashDone(true)} /> : null}
       <StudentMilestoneOverlay milestone={milestone} onClose={() => { window.clearTimeout(window.__campusCodeMilestoneTimer); setMilestone(null); }} />
       <NotificationToasts toasts={toasts} onDismiss={dismissToast} />
       <div className="student-bg-grid" />
@@ -5744,6 +5764,9 @@ function StudentPanel() {
             <button type="button" className="student-top-notification" onClick={() => { clearBadge(); handleNav("Notifications"); }} aria-label="Open notifications">
               <Bell size={16} strokeWidth={1.8} />
               {unread > 0 ? <b className="notif-badge">{unread > 9 ? "9+" : unread}</b> : <i />}
+            </button>
+            <button type="button" className="student-top-theme" onClick={toggleTheme} aria-label={darkTheme ? "Switch to light theme" : "Switch to dark theme"} title={darkTheme ? "Switch to light theme" : "Switch to dark theme"}>
+              {darkTheme ? <Sun size={16} strokeWidth={1.8} /> : <Moon size={16} strokeWidth={1.8} />}
             </button>
             <CampusCodeRefresh onRefresh={refreshStudentPage} />
             <div className="topbar-user"><StudentAvatar name={displayName} size={34} /><span>{displayName}</span></div>
