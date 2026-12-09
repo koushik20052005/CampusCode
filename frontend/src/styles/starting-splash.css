@@ -1,20 +1,21 @@
 /* Starting splash — intro card sequence, copied verbatim from the
    campuscode-starting-animation-preview artifact and scoped under
    .starting-splash so it can never collide with the panel's own CSS.
-   Dark #090909 starfield in every theme — the panel theme toggle does not
-   touch this overlay. */
+   WHITE brand intro (restyled 9 Dec 2026): white #ffffff background with a
+   very subtle light-grey dot texture, near-black words. It stays white in
+   BOTH dashboard themes — the panel theme toggle does not touch it. */
 .starting-splash{
-  --seq-ink:#ffffff; --seq-muted:#b9b9b0; --seq-line:rgba(255,255,255,.3); --seq-track:rgba(255,255,255,.16);
-  --ghost-w:rgba(255,255,255,.055);
+  --seq-ink:#0a0a0a; --seq-muted:#5f5f58; --seq-line:rgba(10,10,10,.28); --seq-track:rgba(10,10,10,.12);
+  --ghost-w:rgba(10,10,10,.05);
   --violet:#7566ff; --lime:#a7d94b; --bright:#b8e62e;
   position:fixed; inset:0; z-index:9999; overflow:hidden;
-  background:#090909; color:#fff;
+  background:#ffffff; color:#0a0a0a;
   container-type:inline-size;
   transition:opacity .45s ease;
 }
 .starting-splash.leaving{opacity:0; pointer-events:none}
 .starting-splash .stars{position:absolute;inset:0;z-index:0;pointer-events:none}
-.starting-splash .stars span{position:absolute;border-radius:50%;background:#fff}
+.starting-splash .stars span{position:absolute;border-radius:50%;background:rgba(10,10,10,.14)}
 
 /* Cards */
 .starting-splash .card{
@@ -27,7 +28,7 @@
 .starting-splash .card-tag{align-self:flex-start;display:inline-flex;align-items:center;font-family:'DM Mono',monospace;font-size:10.5px;letter-spacing:.15em;text-transform:uppercase;color:var(--seq-muted)}
 .starting-splash .tag-dot{width:7px;height:7px;border-radius:50%;background:var(--violet);margin-right:8px;flex-shrink:0}
 .starting-splash .card-center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;width:100%;position:relative;text-align:center}
-.starting-splash .card-pill{border:1px solid var(--seq-line);border-radius:999px;padding:7px 14px;font-family:'DM Mono',monospace;font-size:10.5px;letter-spacing:.15em;text-transform:uppercase;color:var(--seq-muted);white-space:nowrap}
+.starting-splash .card-pill{border:1px solid var(--seq-line);border-radius:999px;padding:7px 14px;font-family:'DM Mono',monospace;font-size:10.5px;letter-spacing:.15em;text-transform:uppercase;color:var(--seq-muted);white-space:nowrap;background:rgba(10,10,10,.05)}
 
 .starting-splash .word-wrap{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
 .starting-splash .ghost{
@@ -38,13 +39,13 @@
   transition:transform 1.1s cubic-bezier(.22,1,.36,1);
 }
 .starting-splash .ghost.is-compete{font-size:110px;font-size:23.5cqw;color:rgba(117,102,255,.13)}
-.starting-splash .ghost.is-ship{color:rgba(167,217,75,.09)}
+.starting-splash .ghost.is-ship{color:rgba(10,10,10,.05)}
 .starting-splash .card.active .ghost{transform:translate(-50%,-50%) scale(1)}
 .starting-splash .big-word{
   position:relative;z-index:1;margin:0;font-weight:900;line-height:.98;letter-spacing:-.02em;color:var(--seq-ink);
-  font-size:74px;font-size:20cqw;
+  font-size:68px;font-size:18.4cqw;
 }
-.starting-splash .big-word.is-compete{font-size:52px;font-size:14.5cqw;color:transparent;-webkit-text-stroke:1.8px var(--violet)}
+.starting-splash .big-word.is-compete{font-size:48px;font-size:13.34cqw;color:transparent;-webkit-text-stroke:1.8px var(--violet)}
 .starting-splash .big-word .dot-lime{color:var(--lime)}
 .starting-splash .big-word .dot-violet{color:var(--violet);-webkit-text-stroke:0}
 .starting-splash .big-word .dot-bright{color:var(--bright)}
@@ -56,10 +57,10 @@
 
 /* Brand card */
 .starting-splash .brand-logo{height:56px;width:auto;display:block}
-.starting-splash .slash-1{fill:#ffffff}
+.starting-splash .slash-1{fill:#0a0a0a}
 .starting-splash .slash-2{fill:#7566ff}
 .starting-splash .slash-3{fill:#a7d94b}
-.starting-splash .wordmark{font-weight:900;line-height:.98;letter-spacing:-.02em;color:var(--seq-ink);font-size:32px;font-size:8.2cqw;white-space:nowrap}
+.starting-splash .wordmark{font-weight:900;line-height:.98;letter-spacing:-.02em;color:var(--seq-ink);font-size:29px;font-size:7.54cqw;white-space:nowrap}
 .starting-splash .brand-line{margin:0;font-family:'DM Mono',monospace;font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--seq-muted)}
 
 /* 4-segment progress bar */

@@ -265,3 +265,21 @@
 .student-panel.dark .student-dock-tooltip{
   background:#1c1c1e; color:#e8e8e3; border-color:rgba(255,255,255,.1);
 }
+
+/* ---------- Digital ID right panel — dark mode (Dec 9 restyle) ---------- */
+.student-panel.dark .student-content .digital-id-info{
+  background:#0b0b0b !important; border-color:rgba(255,255,255,.08) !important;
+  color:#f4f4ef !important; box-shadow:0 18px 50px rgba(0,0,0,.45);
+}
+.student-panel.dark .student-content .digital-id-info>span{ color:#a7f37a; }
+.student-panel.dark .student-content .digital-id-info h2{ color:#f4f4ef; }
+.student-panel.dark .student-content .digital-id-info p{ color:#a9a9a2; }
+.student-panel.dark .student-content .identity-check{
+  background:rgba(167,217,75,.12) !important; color:#a7f37a !important;
+}
+.student-panel.dark .student-content .identity-actions button:first-child{
+  background:#a7d94b; border-color:#a7d94b; color:#111;
+}
+.student-panel.dark .student-content .identity-actions button+button{
+  background:#151515; border-color:#2b2b2b; color:#ddd;
+}

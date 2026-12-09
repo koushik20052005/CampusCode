@@ -208,11 +208,25 @@ export default function ArenaAuth({ initialMode = 'login' }) {
 
   const clearServer = () => { setServerError(''); setServerNote(''); };
 
+  // Disabled 9 Dec 2026 — old initializing loader: the new StartingSplash
+  // (3s BUILD/COMPETE/SHIP intro) is now the only intro on login.
+  // Re-enable by setting SHOW_LEGACY_INITIALIZING = true; the
+  // /initializing route and Initializing.jsx are kept intact for rollback.
+  const SHOW_LEGACY_INITIALIZING = false;
+
   const storeSessionAndEnter = (data) => {
     localStorage.setItem('token', data.token);
     localStorage.setItem('user', JSON.stringify(data.user));
     localStorage.setItem('role', data.user.role);
-    navigate('/initializing', { replace: true, state: { role: data.user.role } });
+    if (SHOW_LEGACY_INITIALIZING) {
+      navigate('/initializing', { replace: true, state: { role: data.user.role } });
+      return;
+    }
+    const role = data.user.role;
+    navigate(
+      role === 'STUDENT' ? '/student' : role === 'ORGANIZER' ? '/organizer' : role === 'ADMIN' ? '/admin' : '/',
+      { replace: true }
+    );
   };
 
   /* ---------------- LOGIN ---------------- */

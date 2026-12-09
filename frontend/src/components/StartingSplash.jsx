@@ -1,6 +1,7 @@
 // Starting splash — the approved 3s intro card sequence (BUILD. / COMPETE. /
 // SHIP. / brand card), copied from the campuscode-starting-animation-preview
-// artifact. Full-screen overlay on the dark #090909 starfield; plays once on
+// artifact. Full-screen overlay on the white #ffffff background with a
+// subtle light-grey dot texture; plays once on
 // StudentPanel mount, then fades out to reveal the dashboard underneath.
 // The dashboard is rendered underneath from the start, so a timer failure
 // can never leave a blank screen — a hard fallback also forces completion.
