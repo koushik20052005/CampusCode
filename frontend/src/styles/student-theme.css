@@ -208,6 +208,10 @@
 .student-panel.dark .student-content .student-discover-card small{ color:#a9a9a2; }
 .student-panel.dark .student-content .account-menu-row{ border-bottom-color:rgba(255,255,255,.06); }
 .student-panel.dark .student-content .account-menu-row:last-child{ border-bottom-color:transparent; }
+.student-panel.dark .student-content .account-menu-row.account-menu-logout{ border-top-color:rgba(255,255,255,.08); }
+.student-panel.dark .student-content .account-menu-row.account-menu-logout strong{ color:#ff9d94; }
+.student-panel.dark .student-content .account-menu-row.account-menu-logout .account-menu-icon{ background:rgba(255,80,60,.14); border-color:rgba(255,120,100,.35); color:#ff9d94; }
+.student-panel.dark .student-content .account-menu-row.account-menu-logout:hover{ background:rgba(255,80,60,.08); }
 
 /* ---------- Inputs ---------- */
 .student-panel.dark .student-content input,
