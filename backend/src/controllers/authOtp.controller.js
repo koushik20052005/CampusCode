@@ -7,10 +7,13 @@
    Purpose: "register" only — login OTP was removed, and forgot
    password uses its own endpoints, so these two endpoints no
    longer accept any other purpose.
-   Rate-limited at the router level.
+   Send-rate limit: a live (unexpired, unused) OTP in email_otps
+   for this email+purpose blocks a new send with a truthful 429 —
+   only successful sends count, so a failed captcha never consumes
+   the slot. See getLiveOtp() in otp.service.js.
    ========================================================= */
 
-import { createOtp, verifyOtp } from "../services/otp.service.js";
+import { createOtp, verifyOtp, getLiveOtp, discardLiveOtp } from "../services/otp.service.js";
 import { verifyCaptcha } from "../services/captcha.service.js";
 import {
   sendMail,
@@ -45,6 +48,26 @@ export async function sendOtp(req, res) {
     }
     const use = PURPOSES.has(purpose) ? purpose : "register";
 
+    // v6.71 — send-rate limit, counted only on successful sends: if a
+    // live (unexpired, unused) OTP already exists for this email+purpose,
+    // the code is already on its way — say so truthfully and tell the
+    // client how long until a resend is possible. A failed captcha above
+    // never reaches here, so it never consumes the slot.
+    const live = await getLiveOtp(clean, use);
+    if (live) {
+      const retryAfter = Math.max(
+        1,
+        Math.ceil((new Date(live.expires_at).getTime() - Date.now()) / 1000)
+      );
+      return res.status(429).json({
+        success: false,
+        alreadySent: true,
+        retryAfter,
+        message:
+          "A code was already sent to this email. Enter it below, or resend when the timer ends.",
+      });
+    }
+
     const { otp } = await createOtp(clean, use);
     const result = await sendMail({
       to: clean,
@@ -55,6 +78,12 @@ export async function sendOtp(req, res) {
     // Dev fallback: when mail isn't configured AND not production,
     // return the OTP so the flow can still be tested end-to-end.
     const devMode = !isMailConfigured() && process.env.NODE_ENV !== "production";
+
+    // The email did not go out, so this attempt is not a send: discard
+    // the OTP so an immediate retry is not blocked by the live-OTP check
+    // above. (In dev mode the code IS delivered in the response, so the
+    // OTP stays live.)
+    if (!result.sent && !devMode) await discardLiveOtp(clean, use);
 
     return res.status(200).json({
       success: true,

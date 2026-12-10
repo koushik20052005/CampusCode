@@ -365,7 +365,7 @@ export default function ArenaAuth({ initialMode = 'login' }) {
   /* ---------------- REGISTER ---------------- */
 
   const sendRegisterOtp = async (email) => {
-    const { ok: rok, data } = await postJSON('/auth/send-otp', {
+    const { ok: rok, status, data } = await postJSON('/auth/send-otp', {
       email,
       purpose: 'register',
       captchaId,
@@ -373,7 +373,15 @@ export default function ArenaAuth({ initialMode = 'login' }) {
     });
     if (!rok) {
       if (data.captchaFailed) loadCaptcha();
-      throw new Error(data.message || 'Could not send the code.');
+      // Surface the 429 details: the backend 429s only when a live code
+      // already exists for this email, and says how long until a resend
+      // is possible — callers use that to route the user instead of
+      // stranding them on the register form.
+      const err = new Error(data.message || 'Could not send the code.');
+      err.status = status;
+      err.alreadySent = !!data.alreadySent;
+      err.retryAfter = data.retryAfter || 0;
+      throw err;
     }
     if (!data.delivered && !data.dev_otp) {
       throw new Error(data.message || 'Could not send the code. Try again later.');
@@ -408,7 +416,23 @@ export default function ArenaAuth({ initialMode = 'login' }) {
       setView('otp');
       setTimeout(() => otpRefs.current[0]?.focus(), 60);
     } catch (err) {
-      setServerError(err.message || 'Could not send the code. Please try again.');
+      if (err.alreadySent || err.status === 429) {
+        // A live code already exists for this email (sent by an earlier
+        // attempt) — take the user to the OTP step with the resend
+        // countdown instead of stranding them on the register form with
+        // no code box and no way forward.
+        setDevOtp(null);
+        setOtp(EMPTY_OTP);
+        setOtpError('');
+        setOtpNote(`A code was already sent to ${email}. Enter it below — or resend when the timer ends.`);
+        setOtpVerified(false);
+        setResendIn(Math.max(1, err.retryAfter || 60));
+        loadCaptcha(); // fresh captcha, so RESEND on the OTP step works
+        setView('otp');
+        setTimeout(() => otpRefs.current[0]?.focus(), 60);
+      } else {
+        setServerError(err.message || 'Could not send the code. Please try again.');
+      }
     } finally {
       setBusy(false);
     }
@@ -479,7 +503,14 @@ export default function ArenaAuth({ initialMode = 'login' }) {
       loadCaptcha();
       otpRefs.current[0]?.focus();
     } catch (err) {
-      setServerError(err.message || 'Could not resend the code.');
+      if (err.alreadySent || err.status === 429) {
+        // A live code already exists — stay on the OTP step and restart
+        // the resend countdown from the server's remaining time.
+        setResendIn(Math.max(1, err.retryAfter || 60));
+        setOtpNote('A code was already sent — enter it below, or resend when the timer ends.');
+      } else {
+        setServerError(err.message || 'Could not resend the code.');
+      }
     } finally {
       setBusy(false);
     }

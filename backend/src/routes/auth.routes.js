@@ -16,27 +16,23 @@ import {
   verifyOtpHandler,
 } from "../controllers/authOtp.controller.js";
 
-// v6.20: OTP resend — one send per email every 5 minutes, so a
-// student can always resend 5 minutes after their last request.
-// Keyed by email (not IP) so students sharing one Wi-Fi network
-// never block each other.
-const otpSendLimiter = rateLimit({
-  windowMs: 5 * 60 * 1000,
-  max: 1,
-  keyGenerator: (req) => {
-    const email = String(req.body?.email || "").trim().toLowerCase();
-    return email || ipKeyGenerator(req.ip);
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { success: false, message: "OTP already sent. You can resend it after 5 minutes." },
-});
+// v6.20 (replaced v6.71): OTP resend — one live code per email+purpose.
+// The old otpSendLimiter (express-rate-limit, 1 send / 5 min, running
+// BEFORE the controller) counted every attempt — including failed
+// captchas — so a user could be told "OTP already sent" when no OTP
+// had ever been sent, and the form left them stranded with no resend.
+// The limit now lives in the controllers as a check against the
+// email_otps table (getLiveOtp, otp.service.js): a new send is blocked
+// with a truthful 429 only while an unexpired, unused OTP already
+// exists for that email+purpose. Failed captchas / invalid emails
+// never create a row, so they never consume the slot; registration
+// ("register") and forgot-password ("reset") have separate slots.
 const otpVerifyLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 12,
-  // v6.32: keyed by email (not IP), same as otpSendLimiter above, so
-  // students sharing one Wi-Fi network never block each other. Falls back
-  // to IP only when no email is present in the body.
+  // v6.32: keyed by email (not IP), so students sharing one Wi-Fi
+  // network never block each other. Falls back to IP only when no
+  // email is present in the body.
   keyGenerator: (req) => {
     const email = String(req.body?.email || "").trim().toLowerCase();
     return email || ipKeyGenerator(req.ip);
@@ -61,9 +57,9 @@ router.post(
 
 router.post("/pre-login", otpVerifyLimiter, preLogin);
 router.get("/captcha", getCaptcha);
-router.post("/forgot-password", otpSendLimiter, forgotPassword);
+router.post("/forgot-password", forgotPassword);
 router.post("/reset-password", otpVerifyLimiter, resetPassword);
-router.post("/send-otp", otpSendLimiter, sendOtp);
+router.post("/send-otp", sendOtp);
 router.post("/verify-otp", otpVerifyLimiter, verifyOtpHandler);
 
 export default router;

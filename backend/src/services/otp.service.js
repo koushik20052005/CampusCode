@@ -91,3 +91,33 @@ export async function hasVerified(email, purpose = "register", withinMinutes = 3
   );
   return rows.length > 0;
 }
+
+/* A live (unexpired, unused) OTP for an email+purpose, if one exists.
+   This IS the OTP send-rate limit, and it counts only successful sends:
+   a failed captcha / invalid email never reaches createOtp, so it never
+   consumes the slot — unlike the old pre-controller express-rate-limit,
+   which counted every attempt and could 429 a user who had never been
+   sent a code. One live OTP per email+purpose also keeps the two
+   purposes separate: a "register" OTP never blocks a "reset" one. */
+export async function getLiveOtp(email, purpose = "register") {
+  const { rows } = await pool.query(
+    `SELECT expires_at FROM email_otps
+     WHERE email = $1 AND purpose = $2 AND used_at IS NULL AND expires_at > NOW()
+     ORDER BY created_at DESC LIMIT 1`,
+    [String(email).trim().toLowerCase(), purpose]
+  );
+  return rows[0] || null;
+}
+
+/* Discard the live OTP for an email+purpose — used when its email failed
+   to send, so the failed attempt must not count as a send and the user
+   can retry immediately. DELETE, not used_at: hasVerified() above treats
+   any row with used_at set as "verified", so marking it used would let
+   the account be created without the code ever being entered. */
+export async function discardLiveOtp(email, purpose = "register") {
+  await pool.query(
+    `DELETE FROM email_otps
+     WHERE email = $1 AND purpose = $2 AND used_at IS NULL AND expires_at > NOW()`,
+    [String(email).trim().toLowerCase(), purpose]
+  );
+}

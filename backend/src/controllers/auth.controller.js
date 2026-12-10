@@ -10,7 +10,7 @@ import {
 import {
   generateTfaKey, verifyTfaKey, setStaffTfaKey, clearStaffTfaKey,
 } from "../services/staffTfa.service.js";
-import { createOtp } from "../services/otp.service.js";
+import { createOtp, getLiveOtp, discardLiveOtp } from "../services/otp.service.js";
 import { sendMail, otpEmailTemplate, isMailConfigured } from "../services/mail.service.js";
 
 /* =========================================================
@@ -595,6 +595,24 @@ export const forgotPassword = async (req, res) => {
         delivered: false,
       });
     }
+    // v6.71 — send-rate limit, counted only on successful sends (same
+    // rule as registration, but a separate slot per purpose: a "register"
+    // OTP never blocks a "reset" one). A failed captcha above never
+    // reaches here, so it never consumes the slot.
+    const live = await getLiveOtp(email, "reset");
+    if (live) {
+      const retryAfter = Math.max(
+        1,
+        Math.ceil((new Date(live.expires_at).getTime() - Date.now()) / 1000)
+      );
+      return res.status(429).json({
+        success: false,
+        alreadySent: true,
+        retryAfter,
+        message:
+          "A reset code was already sent to this email. Enter it below, or request a new one when the timer ends.",
+      });
+    }
     const { otp } = await createOtp(email, "reset");
     const result = await sendMail({
       to: email,
@@ -602,6 +620,11 @@ export const forgotPassword = async (req, res) => {
       html: otpEmailTemplate(otp, "reset"),
     });
     const devMode = !isMailConfigured() && process.env.NODE_ENV !== "production";
+    // The email did not go out, so this attempt is not a send: discard
+    // the OTP so an immediate retry is not blocked by the live-OTP check
+    // above. (In dev mode the code IS delivered in the response, so the
+    // OTP stays live.)
+    if (!result.sent && !devMode) await discardLiveOtp(email, "reset");
     return res.status(200).json({
       success: true,
       message: result.sent
