@@ -1,0 +1,23 @@
+# CampusCode
+
+> CampusCode is an AI-powered hackathon platform for students. Students join
+> free national hackathons, form teams, build real projects across structured
+> rounds, and earn verifiable certificates. Tagline: Build. Compete. Ship.
+
+## Key pages
+
+- [Homepage](https://www.campuscode.co.in/): What CampusCode is and current events
+- [Register](https://www.campuscode.co.in/register): Create a free student account
+- [Log in](https://www.campuscode.co.in/login): Student and organizer login
+
+## Current event
+
+- OpenVerse '26: a free, fully online national hackathon, 24 December 2026 to
+  2 January 2027. Registrations on Unstop:
+  https://unstop.com/o/Xv5U7l2
+
+## Contact
+
+- Email: support@campuscode.co.in
+- Instagram: https://www.instagram.com/campuscode.co.in
+- LinkedIn: https://www.linkedin.com/company/campuscode-co
