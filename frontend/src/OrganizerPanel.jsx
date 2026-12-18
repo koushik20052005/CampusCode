@@ -833,6 +833,7 @@ function Hackathons({
   const [sponsorsLoading, setSponsorsLoading] = useState(false);
   const [sponsorForm, setSponsorForm] = useState({ name: "", logo_url: "", website_url: "", prize_text: "", sort_order: 0 });
   const [editingSponsorId, setEditingSponsorId] = useState(null);
+  const [confirmRemoveSponsorId, setConfirmRemoveSponsorId] = useState(null);
   const [sponsorsMsg, setSponsorsMsg] = useState("");
 
   const blankSponsorForm = (list) => ({
@@ -904,11 +905,19 @@ function Hackathons({
     });
   };
 
+  /* Inline two-step confirm — window.confirm can be suppressed by the
+     browser, which made Remove silently do nothing. */
   const removeSponsor = async (h, sponsor) => {
-    if (!window.confirm(`Remove sponsor "${sponsor.name}" from "${h.title}"?`)) return;
+    if (confirmRemoveSponsorId !== sponsor.id) {
+      setConfirmRemoveSponsorId(sponsor.id);
+      setSponsorsMsg(`Click "Confirm remove" to remove sponsor "${sponsor.name}" from "${h.title}".`);
+      return;
+    }
+    setConfirmRemoveSponsorId(null);
     await action(`sponsor-delete-${sponsor.id}`, async () => {
       try {
         await apiFetch(`/hackathons/${h.id}/sponsors/${sponsor.id}`, { method: "DELETE" });
+        setSponsorList((list) => list.filter((s) => s.id !== sponsor.id));
         if (editingSponsorId === sponsor.id) {
           setEditingSponsorId(null);
           setSponsorForm(blankSponsorForm(sponsorList));
@@ -1207,6 +1216,7 @@ function Hackathons({
                   {String(sponsorsOpenId) === String(h.id) && (
                     <div className="hack-banner-editor">
                       <p className="hack-banner-note">Sponsor cards show on the student event page — logo, brand name and prize text. Clicking a card opens the brand website (the backlink). Works in any state, even on live events.</p>
+                      {sponsorsMsg && <p className="hack-banner-msg">{sponsorsMsg}</p>}
                       {sponsorsLoading ? (
                         <p className="hack-banner-note">Loading sponsors…</p>
                       ) : sponsorList.length ? (
@@ -1222,10 +1232,19 @@ function Hackathons({
                                 <a href={sponsor.website_url} target="_blank" rel="noopener noreferrer">{sponsor.website_url}</a>
                               </div>
                               <span className="status-pill">#{sponsor.sort_order}</span>
-                              <button className="outline-btn small" onClick={() => editSponsor(sponsor)}>Edit</button>
-                              <button className="danger-btn small" disabled={busy === `sponsor-delete-${sponsor.id}`} onClick={() => removeSponsor(h, sponsor)}>
-                                {busy === `sponsor-delete-${sponsor.id}` ? <LoaderCircle size={13} className="spin"/> : <X size={13}/>} Remove
-                              </button>
+                              <button type="button" className="outline-btn small" onClick={() => editSponsor(sponsor)}>Edit</button>
+                              {confirmRemoveSponsorId === sponsor.id ? (
+                                <>
+                                  <button type="button" className="danger-btn small" disabled={busy === `sponsor-delete-${sponsor.id}`} onClick={() => removeSponsor(h, sponsor)}>
+                                    {busy === `sponsor-delete-${sponsor.id}` ? <LoaderCircle size={13} className="spin"/> : <Check size={13}/>} Confirm remove
+                                  </button>
+                                  <button type="button" className="outline-btn small" onClick={() => { setConfirmRemoveSponsorId(null); setSponsorsMsg(""); }}>Cancel</button>
+                                </>
+                              ) : (
+                                <button type="button" className="danger-btn small" disabled={busy === `sponsor-delete-${sponsor.id}`} onClick={() => removeSponsor(h, sponsor)}>
+                                  {busy === `sponsor-delete-${sponsor.id}` ? <LoaderCircle size={13} className="spin"/> : <X size={13}/>} Remove
+                                </button>
+                              )}
                             </div>
                           ))}
                         </div>
