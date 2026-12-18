@@ -177,19 +177,23 @@ function HackathonMark({ title, size = 54 }) {
 function EventBanner({ web, mobile, title }) {
   const webUrl = String(web || "").trim();
   const mobileUrl = String(mobile || "").trim();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [webUrl, mobileUrl]);
   if (!webUrl && !mobileUrl) return null;
-  const alt = title ? `${title} banner` : "Event banner";
-  if (webUrl && mobileUrl) {
+  if (failed) {
     return (
-      <div className="event-banner">
-        <img className="event-banner-web" src={webUrl} alt={alt} loading="lazy" />
-        <img className="event-banner-mobile" src={mobileUrl} alt={alt} loading="lazy" />
+      <div className="event-banner event-banner-fallback" aria-hidden="true">
+        <HackathonMark title={title} size={54} />
       </div>
     );
   }
+  const alt = title ? `${title} banner` : "Event banner";
   return (
     <div className="event-banner">
-      <img className="event-banner-single" src={webUrl || mobileUrl} alt={alt} loading="lazy" />
+      <picture>
+        {mobileUrl && webUrl ? <source media="(max-width: 780px)" srcSet={mobileUrl} /> : null}
+        <img src={webUrl || mobileUrl} alt={alt} loading="lazy" onError={() => setFailed(true)} />
+      </picture>
     </div>
   );
 }

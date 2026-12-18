@@ -5966,11 +5966,19 @@ body.quiz-taking .student-mobile-topbar {
   box-shadow:0 16px 38px rgba(0,0,0,.08);
 }
 .event-card-media{position:relative; flex:none}
-.event-card-media .event-banner{margin:0}
+.event-card-a .event-card-media{display:block; width:100%}
+.event-card-media-fallback{width:100%}
+.event-card-media .event-banner{margin:0; aspect-ratio:1920/700; overflow:hidden; background:#111}
+.event-card-media .event-banner picture{display:block; width:100%; height:100%}
 .event-card-media .event-banner img{
-  width:100%; display:block; border-radius:0; object-fit:cover;
-  aspect-ratio:1920/700; max-height:none;
+  width:100%; height:100%; display:block; border-radius:0; object-fit:cover;
+  max-height:none;
 }
+.event-banner-fallback{
+  aspect-ratio:1920/700; display:grid; place-items:center; border-radius:12px;
+  background:linear-gradient(120deg,#0c0c0c,#161616 60%,#090909);
+}
+.event-card-media .event-banner-fallback{border-radius:0}
 .event-card-media-fallback{
   aspect-ratio:1920/700; display:grid; place-items:center;
   background:linear-gradient(120deg,#0c0c0c,#161616 60%,#090909);
