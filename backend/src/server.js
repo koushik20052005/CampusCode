@@ -239,6 +239,13 @@ app.use(
    BODY PARSER
 ========================================================= */
 
+/* Participant CSV import carries the whole CSV as JSON text
+   (~360kb for 1,000 rows) — scoped larger limit for that route. */
+app.use(
+  /^\/api\/hackathons\/[^/]+\/import-participants\/csv$/,
+  express.json({ limit: "8mb" })
+);
+
 app.use(express.json({ limit: "256kb" }));
 
 /* =========================================================

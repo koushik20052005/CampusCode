@@ -71,6 +71,7 @@ import {
 
 import {
   importHackathonParticipants,
+  importHackathonParticipantsCsv,
 } from "../controllers/participantImport.controller.js";
 
 /*
@@ -574,6 +575,15 @@ router.post(
   requireAuth,
   requireRole("ORGANIZER", "ADMIN"),
   importHackathonParticipants
+);
+
+/* CSV upload variant (organizer UI): raw Unstop CSV parsed
+   server-side, counts-only response, no passwords. */
+router.post(
+  "/:id/import-participants/csv",
+  requireAuth,
+  requireRole("ORGANIZER", "ADMIN"),
+  importHackathonParticipantsCsv
 );
 
 /*

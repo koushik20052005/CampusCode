@@ -836,6 +836,71 @@ function Hackathons({
   const [confirmRemoveSponsorId, setConfirmRemoveSponsorId] = useState(null);
   const [sponsorsMsg, setSponsorsMsg] = useState("");
 
+  /* Participant CSV import (Unstop migration): upload, dry-run
+     preview, then two-step confirm import. Counts only — the
+     server never returns passwords for CSV imports. */
+  const [importOpenId, setImportOpenId] = useState(null);
+  const [importFileName, setImportFileName] = useState("");
+  const [importCsvText, setImportCsvText] = useState("");
+  const [importBatchTag, setImportBatchTag] = useState("openverse-unstop-2026-12-18");
+  const [importExcludeNames, setImportExcludeNames] = useState(
+    ["Namitha A","Megha Pagare","Mohammad Taha Shaikh","Manikanta Kandimalla","Soudamini Bushipaka","Gopireddy Purna Chandu Reddy","Shanmukha Mahesh Arasavilli","Karra Samanvitha","Kotagiri Rukwitha"].join("\n")
+  );
+  const [importSummary, setImportSummary] = useState(null);
+  const [importErrors, setImportErrors] = useState([]);
+  const [importMsg, setImportMsg] = useState("");
+  const [confirmImport, setConfirmImport] = useState(false);
+
+  const openImportEditor = (h) => {
+    setImportOpenId(h.id);
+    setImportSummary(null);
+    setImportErrors([]);
+    setImportMsg("");
+    setConfirmImport(false);
+  };
+
+  const onImportFile = async (e) => {
+    const file = e.target.files?.[0];
+    setImportSummary(null);
+    setConfirmImport(false);
+    if (!file) { setImportFileName(""); setImportCsvText(""); return; }
+    setImportFileName(file.name);
+    setImportCsvText(await file.text());
+    setImportMsg("File loaded. Run a dry run to preview counts before importing.");
+  };
+
+  const runImport = async (h, dryRun) => {
+    if (!importCsvText) { setImportMsg("Choose a CSV file first."); return; }
+    if (!dryRun && !confirmImport) {
+      setConfirmImport(true);
+      setImportMsg(`Click "Confirm import" to import into "${h.title}". Existing accounts are linked, never duplicated or password-reset. Safe to re-run.`);
+      return;
+    }
+    setConfirmImport(false);
+    setImportMsg(dryRun ? "Running dry run…" : "Importing… this can take a minute for large files. Do not close this tab.");
+    await action(`import-${h.id}`, async () => {
+      try {
+        const result = await apiFetch(`/hackathons/${h.id}/import-participants/csv`, {
+          method: "POST",
+          body: JSON.stringify({
+            csvText: importCsvText,
+            dryRun,
+            batchTag: importBatchTag.trim(),
+            excludeNames: importExcludeNames.split("\n").map((n) => n.trim()).filter(Boolean),
+          }),
+        });
+        setImportSummary(result.summary || null);
+        setImportErrors(result.errors || []);
+        setImportMsg(dryRun
+          ? "Dry run complete — nothing was written. Review counts, then import."
+          : "Import complete. Students see the event once it is published; login mails are sent separately.");
+        if (!dryRun) await onRefresh();
+      } catch (err) {
+        setImportMsg(err.message || "Import failed.");
+      }
+    });
+  };
+
   const blankSponsorForm = (list) => ({
     name: "",
     logo_url: "",
@@ -1120,6 +1185,10 @@ function Hackathons({
                       Sponsors
                     </button>
 
+                    <button className="outline-btn small" onClick={() => openImportEditor(h)}>
+                      Import
+                    </button>
+
                     {approval !== "PENDING" && approval !== "APPROVED" && publication !== "PUBLISHED" && (
                       <button className="green-btn small" disabled={busy === `approval-${h.id}`} onClick={() => action(`approval-${h.id}`, () => submitApproval(h.id))}>
                         {busy === `approval-${h.id}` ? <LoaderCircle size={13} className="spin"/> : <Send size={13}/>} Submit approval
@@ -1298,6 +1367,60 @@ function Hackathons({
                           <button className="outline-btn small" onClick={() => { setEditingSponsorId(null); setSponsorForm(blankSponsorForm(sponsorList)); }}>Cancel edit</button>
                         )}
                         <button className="outline-btn small" onClick={() => setSponsorsOpenId(null)}>Close</button>
+                      </div>
+                    </div>
+                  )}
+
+                  {String(importOpenId) === String(h.id) && (
+                    <div className="hack-banner-editor">
+                      <p className="hack-banner-note">Import participants from an Unstop CSV export — creates student accounts, teams and registrations for this event. Works while the event is a draft; students see it after publishing. Existing accounts are linked, never duplicated or password-reset. Re-running the same file is safe.</p>
+                      <label>UNSTOP CSV FILE</label>
+                      <input type="file" accept=".csv,text/csv" onChange={onImportFile} />
+                      {importFileName && <p className="hack-banner-note">Selected: {importFileName}</p>}
+                      <label>BATCH TAG (ROLLBACK LABEL)</label>
+                      <input type="text" value={importBatchTag} onChange={(e) => setImportBatchTag(e.target.value)} placeholder="openverse-unstop-2026-12-18" />
+                      <label>EXCLUDE THESE NAMES — ONE PER LINE (CANCELLED STUDENTS)</label>
+                      <textarea rows={5} value={importExcludeNames} onChange={(e) => setImportExcludeNames(e.target.value)} />
+                      {importMsg && <p className="hack-banner-msg">{importMsg}</p>}
+                      {importSummary && (
+                        <div className="hack-tags">
+                          <span>{importSummary.dryRun ? "Dry run" : "Imported"}</span>
+                          <span>Participants {importSummary.participants}</span>
+                          <span>Teams {importSummary.teams}</span>
+                          <span>Leaders {importSummary.leaders}</span>
+                          <span>Members {importSummary.members}</span>
+                          <span>Excluded {importSummary.excluded}</span>
+                          {importSummary.usersNew !== undefined && <span>New accounts {importSummary.usersNew}</span>}
+                          {importSummary.usersExisting !== undefined && <span>Existing linked {importSummary.usersExisting}</span>}
+                          {importSummary.usersCreated !== undefined && <span>Accounts created {importSummary.usersCreated}</span>}
+                          {importSummary.teamsCreated !== undefined && <span>Teams created {importSummary.teamsCreated}</span>}
+                          {importSummary.participantsAdded !== undefined && <span>Registrations added {importSummary.participantsAdded}</span>}
+                        </div>
+                      )}
+                      {importErrors.length > 0 && (
+                        <div>
+                          {importErrors.slice(0, 10).map((e, i) => (
+                            <p className="hack-banner-note" key={i}>{e}</p>
+                          ))}
+                        </div>
+                      )}
+                      <div className="hack-banner-actions">
+                        <button type="button" className="outline-btn small" disabled={busy === `import-${h.id}` || !importCsvText} onClick={() => runImport(h, true)}>
+                          {busy === `import-${h.id}` ? <LoaderCircle size={13} className="spin"/> : null} Dry run
+                        </button>
+                        {confirmImport ? (
+                          <>
+                            <button type="button" className="primary-btn small" disabled={busy === `import-${h.id}`} onClick={() => runImport(h, false)}>
+                              {busy === `import-${h.id}` ? <LoaderCircle size={13} className="spin"/> : <Check size={13}/>} Confirm import
+                            </button>
+                            <button type="button" className="outline-btn small" onClick={() => { setConfirmImport(false); setImportMsg(""); }}>Cancel</button>
+                          </>
+                        ) : (
+                          <button type="button" className="primary-btn small" disabled={busy === `import-${h.id}` || !importCsvText} onClick={() => runImport(h, false)}>
+                            Import participants
+                          </button>
+                        )}
+                        <button type="button" className="outline-btn small" onClick={() => setImportOpenId(null)}>Close</button>
                       </div>
                     </div>
                   )}
