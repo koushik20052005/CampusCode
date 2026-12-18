@@ -837,19 +837,98 @@ function Hackathons({
   const [sponsorsMsg, setSponsorsMsg] = useState("");
 
   /* Participant CSV import (Unstop migration): upload, dry-run
-     preview, then two-step confirm import. Counts only — the
-     server never returns passwords for CSV imports. */
+     preview, then two-step confirm import. With password
+     generation on, the import runs in small chunks (bcrypt is
+     slow) and the credentials sheet auto-downloads at the end.
+     Dry run never generates passwords. */
   const [importOpenId, setImportOpenId] = useState(null);
   const [importFileName, setImportFileName] = useState("");
   const [importCsvText, setImportCsvText] = useState("");
   const [importBatchTag, setImportBatchTag] = useState("openverse-unstop-2026-12-18");
   const [importExcludeNames, setImportExcludeNames] = useState(
-    ["Namitha A","Megha Pagare","Mohammad Taha Shaikh","Manikanta Kandimalla","Soudamini Bushipaka","Gopireddy Purna Chandu Reddy","Shanmukha Mahesh Arasavilli","Karra Samanvitha","Kotagiri Rukwitha"].join("\n")
+    ["Namitha A","Megha Pagare","Mohammad Taha Shaikh","Manikanta Kandimalla","Soudamini Bushipaka","Gopireddy Purna Chandu Reddy","Shanmukha Mahesh Arasavilli","Karra Samanvitha","Kotagiri Rukwitha","Boppidi Manisha","Balamanikanta Tirunagaram"].join("\n")
   );
+  const [importGeneratePasswords, setImportGeneratePasswords] = useState(true);
+  const [importCredentials, setImportCredentials] = useState([]);
   const [importSummary, setImportSummary] = useState(null);
   const [importErrors, setImportErrors] = useState([]);
   const [importMsg, setImportMsg] = useState("");
   const [confirmImport, setConfirmImport] = useState(false);
+
+  const downloadCredentialsSheet = (rows) => {
+    if (!rows?.length) return;
+    const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const lines = [
+      ["Name", "Username", "CC ID", "Email", "Password", "Team", "Role", "Account"].join(","),
+      ...rows.map((r) => [r.name, r.username || r.name, r.ccId || "", r.email, r.password || (r.account === "Existing" ? "existing account" : ""), r.team, r.role, r.account || ""].map(esc).join(",")),
+    ];
+    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `openverse-credentials-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  // Split the CSV into header + per-team record groups so a
+  // password-generating import can run in small requests.
+  const splitCsvIntoTeamChunks = (text, teamsPerChunk = 25) => {
+    const records = [];
+    let record = "";
+    let inQuotes = false;
+    const src = String(text || "").replace(/^\uFEFF/, "");
+    for (let i = 0; i < src.length; i++) {
+      const ch = src[i];
+      record += ch;
+      if (ch === '"') {
+        if (inQuotes && src[i + 1] === '"') { record += src[++i]; }
+        else inQuotes = !inQuotes;
+      } else if (ch === "\n" && !inQuotes) {
+        if (record.trim()) records.push(record.trim());
+        record = "";
+      }
+    }
+    if (record.trim()) records.push(record.trim());
+    if (records.length < 2) return [text];
+    const [header, ...rows] = records;
+    const headers = header.split(",").map((h) => h.trim().toLowerCase().replace(/^"|"$/g, ""));
+    let keyIdx = headers.indexOf("team id");
+    if (keyIdx === -1) keyIdx = headers.indexOf("team name");
+    const fieldOf = (row, idx) => {
+      if (idx === -1) return row;
+      const fields = [];
+      let field = "";
+      let quoted = false;
+      for (let i = 0; i < row.length; i++) {
+        const ch = row[i];
+        if (quoted) {
+          if (ch === '"') {
+            if (row[i + 1] === '"') { field += '"'; i++; }
+            else quoted = false;
+          } else field += ch;
+        } else if (ch === '"') quoted = true;
+        else if (ch === ",") { fields.push(field); field = ""; }
+        else field += ch;
+      }
+      fields.push(field);
+      return (fields[idx] || "").trim().toLowerCase();
+    };
+    const groups = new Map();
+    for (const row of rows) {
+      const key = fieldOf(row, keyIdx) || row;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(row);
+    }
+    const groupList = [...groups.values()];
+    const chunks = [];
+    for (let i = 0; i < groupList.length; i += teamsPerChunk) {
+      chunks.push([header, ...groupList.slice(i, i + teamsPerChunk).flat()].join("\n"));
+    }
+    return chunks.length ? chunks : [text];
+  };
 
   const openImportEditor = (h) => {
     setImportOpenId(h.id);
@@ -877,26 +956,58 @@ function Hackathons({
       return;
     }
     setConfirmImport(false);
-    setImportMsg(dryRun ? "Running dry run…" : "Importing… this can take a minute for large files. Do not close this tab.");
+    const excludeNames = importExcludeNames.split("\n").map((n) => n.trim()).filter(Boolean);
+    const postChunk = (csvText, chunkDryRun, generatePasswords) =>
+      apiFetch(`/hackathons/${h.id}/import-participants/csv`, {
+        method: "POST",
+        body: JSON.stringify({
+          csvText,
+          dryRun: chunkDryRun,
+          generatePasswords,
+          batchTag: importBatchTag.trim(),
+          excludeNames,
+        }),
+      });
     await action(`import-${h.id}`, async () => {
+      const collectedCredentials = [];
       try {
-        const result = await apiFetch(`/hackathons/${h.id}/import-participants/csv`, {
-          method: "POST",
-          body: JSON.stringify({
-            csvText: importCsvText,
-            dryRun,
-            batchTag: importBatchTag.trim(),
-            excludeNames: importExcludeNames.split("\n").map((n) => n.trim()).filter(Boolean),
-          }),
-        });
-        setImportSummary(result.summary || null);
-        setImportErrors(result.errors || []);
-        setImportMsg(dryRun
-          ? "Dry run complete — nothing was written. Review counts, then import."
-          : "Import complete. Students see the event once it is published; login mails are sent separately.");
+        if (dryRun || !importGeneratePasswords) {
+          setImportMsg(dryRun ? "Running dry run…" : "Importing… this can take a minute for large files. Do not close this tab.");
+          const result = await postChunk(importCsvText, dryRun, false);
+          setImportSummary(result.summary || null);
+          setImportErrors(result.errors || []);
+          setImportMsg(dryRun
+            ? "Dry run complete — nothing was written, no passwords generated. Review counts, then import."
+            : "Import complete. Students see the event once it is published; login mails are sent separately.");
+        } else {
+          // Chunked: password hashing is slow, one big request
+          // would time out. Credentials aggregate across chunks.
+          const chunks = splitCsvIntoTeamChunks(importCsvText, 25);
+          const totals = { participants: 0, teams: 0, leaders: 0, members: 0, excluded: 0, usersCreated: 0, teamsCreated: 0, participantsAdded: 0, usersExisting: 0 };
+          const allErrors = [];
+          for (let i = 0; i < chunks.length; i++) {
+            setImportMsg(`Importing chunk ${i + 1} of ${chunks.length} — generating passwords and teams. Do not close this tab.`);
+            const result = await postChunk(chunks[i], false, true);
+            const s = result.summary || {};
+            for (const k of Object.keys(totals)) totals[k] += s[k] || 0;
+            allErrors.push(...(result.errors || []));
+            collectedCredentials.push(...(result.credentials || []));
+            setImportCredentials([...collectedCredentials]);
+          }
+          setImportSummary({ dryRun: false, generatePasswords: true, ...totals, credentialsCount: collectedCredentials.length });
+          setImportErrors(allErrors);
+          downloadCredentialsSheet(collectedCredentials);
+          setImportMsg(`Import complete — ${collectedCredentials.length} rows in the credentials sheet (downloaded). Keep that file safe: it contains generated passwords. Students see the event once it is published.`);
+        }
         if (!dryRun) await onRefresh();
       } catch (err) {
-        setImportMsg(err.message || "Import failed.");
+        if (collectedCredentials.length) {
+          setImportCredentials([...collectedCredentials]);
+          downloadCredentialsSheet(collectedCredentials);
+          setImportMsg(`${err.message || "Import failed partway."} Partial credentials sheet downloaded (${collectedCredentials.length} rows) — keep it safe. Re-running the same file is safe for teams/registrations, but already-created accounts will show as Existing with no password.`);
+        } else {
+          setImportMsg(err.message || "Import failed.");
+        }
       }
     });
   };
@@ -1381,6 +1492,11 @@ function Hackathons({
                       <input type="text" value={importBatchTag} onChange={(e) => setImportBatchTag(e.target.value)} placeholder="openverse-unstop-2026-12-18" />
                       <label>EXCLUDE THESE NAMES — ONE PER LINE (CANCELLED STUDENTS)</label>
                       <textarea rows={5} value={importExcludeNames} onChange={(e) => setImportExcludeNames(e.target.value)} />
+                      <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+                        <input type="checkbox" checked={importGeneratePasswords} onChange={(e) => setImportGeneratePasswords(e.target.checked)} />
+                        Generate passwords + download credentials sheet (Excel CSV: name, username, CC ID, email, password, team, role)
+                      </label>
+                      <p className="hack-banner-note">New accounts get a generated password in the sheet; existing accounts are linked and marked "existing account" — their password is never reset. Dry run never generates passwords. Keep the downloaded sheet safe.</p>
                       {importMsg && <p className="hack-banner-msg">{importMsg}</p>}
                       {importSummary && (
                         <div className="hack-tags">
@@ -1418,6 +1534,11 @@ function Hackathons({
                         ) : (
                           <button type="button" className="primary-btn small" disabled={busy === `import-${h.id}` || !importCsvText} onClick={() => runImport(h, false)}>
                             Import participants
+                          </button>
+                        )}
+                        {importCredentials.length > 0 && (
+                          <button type="button" className="outline-btn small" onClick={() => downloadCredentialsSheet(importCredentials)}>
+                            Download credentials sheet again ({importCredentials.length} rows)
                           </button>
                         )}
                         <button type="button" className="outline-btn small" onClick={() => setImportOpenId(null)}>Close</button>

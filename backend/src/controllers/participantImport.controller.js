@@ -147,7 +147,7 @@ async function runImportBatch(client, hackathon, user, payload, dryRun, generate
     t.members.map((m) => m.email)
   );
   const existingUsers = await client.query(
-    `SELECT id, email, role FROM users WHERE email = ANY($1)`,
+    `SELECT id, email, role, name, campus_code_id FROM users WHERE email = ANY($1)`,
     [allEmails]
   );
   const existingByEmail = new Map(
@@ -219,41 +219,67 @@ async function runImportBatch(client, hackathon, user, payload, dryRun, generate
           ? generatePassword()
           : crypto.randomBytes(32).toString("hex");
         const passwordHash = await bcrypt.hash(password, generatePasswords ? 12 : 4); // cost 4 only for random unusable passwords
+        const campusCodeId = generateCampusCodeId();
         const inserted = await client.query(
           `INSERT INTO users
              (name, email, password_hash, role, campus_code_id,
               age_confirmed, age_confirmed_at, college_name, import_batch_id)
            VALUES ($1, $2, $3, 'STUDENT', $4, TRUE, NOW(), $5, $6)
            ON CONFLICT (email) DO NOTHING
-           RETURNING id, email`,
+           RETURNING id, email, name, campus_code_id`,
           [
             member.name,
             member.email,
             passwordHash,
-            generateCampusCodeId(),
+            campusCodeId,
             member.college,
             batchId,
           ]
         );
         if (inserted.rows.length > 0) {
-          user = { id: inserted.rows[0].id, email: member.email };
+          user = inserted.rows[0];
           usersCreated += 1;
           credentials.push({
             name: member.name,
+            username: member.name,
+            ccId: user.campus_code_id,
             email: member.email,
             ...(generatePasswords ? { password } : {}),
             team: team.name,
             role: member.role,
+            account: "New",
           });
         } else {
           // Created concurrently / earlier batch: link, no reset.
           const found = await client.query(
-            `SELECT id, email FROM users WHERE email = $1`,
+            `SELECT id, email, name, campus_code_id FROM users WHERE email = $1`,
             [member.email]
           );
           user = found.rows[0];
+          credentials.push({
+            name: user.name || member.name,
+            username: user.name || member.name,
+            ccId: user.campus_code_id || "",
+            email: member.email,
+            team: team.name,
+            role: member.role,
+            account: "Existing",
+            note: "existing account",
+          });
         }
         existingByEmail.set(member.email, user);
+      } else {
+        // Existing account: linked, password never reset/returned.
+        credentials.push({
+          name: user.name || member.name,
+          username: user.name || member.name,
+          ccId: user.campus_code_id || "",
+          email: member.email,
+          team: team.name,
+          role: member.role,
+          account: "Existing",
+          note: "existing account",
+        });
       }
       memberIds.push({ ...member, userId: user.id });
     }
@@ -399,9 +425,13 @@ export async function importHackathonParticipants(req, res) {
 |   excludeEmails: string[]
 | }
 |
-| generatePasswords is fixed false here: new users get a random
-| unusable password; response carries counts only, NO passwords.
-| Credential phase regenerates + mails server-side later.
+| generatePasswords (default false): when true, new users get a
+| generated password returned ONCE in `credentials` (with name,
+| username, CC ID, email, team, role, account New/Existing;
+| existing users get blank password + "existing account" note)
+| for the organizer's credentials sheet. Never logged. Dry run
+| never generates or returns passwords. bcrypt cost 12 makes
+| large files slow — the UI sends small chunks when this is on.
 | Import runs in 50-team chunks (one transaction each) and is
 | idempotent, so a partial failure is safe to re-run.
 */
@@ -510,6 +540,8 @@ export function parseUnstopCsv(text, { excludeNames = [], excludeEmails = [] } =
 export async function importHackathonParticipantsCsv(req, res) {
   const { id: hackathonId } = req.params;
   const dryRun = req.body?.dryRun === true;
+  // Passwords only on a real import when explicitly requested.
+  const generatePasswords = !dryRun && req.body?.generatePasswords === true;
   const csvText = typeof req.body?.csvText === "string" ? req.body.csvText : "";
   const batchLabel = String(req.body?.batchTag || req.body?.batchLabel || "").trim()
     || `csv-import-${new Date().toISOString().slice(0, 10)}`;
@@ -547,6 +579,7 @@ export async function importHackathonParticipantsCsv(req, res) {
   const participants = allTeams.reduce((n, t) => n + t.members.length, 0);
   const baseSummary = {
     dryRun,
+    generatePasswords,
     batchLabel,
     rowsInCsv: parsed.rowsTotal,
     excluded: parsed.excluded,
@@ -592,11 +625,12 @@ export async function importHackathonParticipantsCsv(req, res) {
     }
 
     const totals = { usersCreated: 0, teamsCreated: 0, participantsAdded: 0, membersAdded: 0, usersExisting: 0, teamsExisting: 0 };
+    const credentials = [];
     for (let i = 0; i < allTeams.length; i += CSV_CHUNK_TEAMS) {
       const chunk = allTeams.slice(i, i + CSV_CHUNK_TEAMS);
-      const { summary } = await runImportBatch(
+      const { summary, credentials: chunkCredentials } = await runImportBatch(
         client, hackathon, req.user,
-        { batchLabel, teams: chunk }, false, false
+        { batchLabel, teams: chunk }, false, generatePasswords
       );
       totals.usersCreated += summary.usersCreated || 0;
       totals.teamsCreated += summary.teamsCreated || 0;
@@ -604,10 +638,13 @@ export async function importHackathonParticipantsCsv(req, res) {
       totals.membersAdded += summary.membersAdded || 0;
       totals.usersExisting += summary.usersExisting || 0;
       totals.teamsExisting += summary.teamsExisting || 0;
+      if (generatePasswords) credentials.push(...chunkCredentials);
     }
     return res.json({
       success: true,
-      summary: { ...baseSummary, hackathon: hackathon.title, ...totals },
+      summary: { ...baseSummary, hackathon: hackathon.title, ...totals, credentialsCount: credentials.length },
+      // Returned once for the credentials sheet. Never logged.
+      credentials,
       errors: parsed.errors,
     });
   } catch (error) {
