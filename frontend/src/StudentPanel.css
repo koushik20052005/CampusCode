@@ -5934,3 +5934,118 @@ body.quiz-taking .student-mobile-topbar {
 /* QR caption clearance — keep the caption above the floating Dock */
 .digital-id-layout{padding-bottom:130px}
 @media(max-width:1050px){.digital-id-layout{padding-bottom:140px}}
+
+/* =========================================================
+   EVENT SPONSORS — backlink cards (student event page)
+   ========================================================= */
+.event-sponsors{margin-top:16px}
+.event-sponsors-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.event-sponsor-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px;background:#fff;border:1px solid #deded8;border-radius:14px;padding:20px;text-decoration:none;color:#111;transition:transform .2s,box-shadow .2s,border-color .2s}
+.event-sponsor-card:hover{transform:translateY(-3px);box-shadow:0 14px 34px rgba(0,0,0,.08);border-color:#a7d94b}
+.event-sponsor-logo{height:44px;max-width:160px;object-fit:contain}
+.event-sponsor-logo-fallback{display:grid;place-items:center;width:44px;border-radius:10px;background:#f0f4df;color:#5e731d;font:900 15px Inter}
+.event-sponsor-card strong{font-size:16px;letter-spacing:-.02em}
+.event-sponsor-card p{margin:0;font-size:13px;line-height:1.6;color:#666}
+.event-sponsor-visit{margin-top:auto;font:500 10px 'DM Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:#6f8e18}
+
+/* =========================================================
+   EVENT CARDS — Option A "Banner-first" (picked 18 Dec 2026)
+   Explore + My Events. Big banner, status pill on image,
+   clean info below. Scoped to .event-card-a so other cards
+   (discover, match, quiz) are untouched.
+   ========================================================= */
+.hackathon-card.event-card-a,
+.registration-card.event-card-a{
+  padding:0; min-height:0; overflow:hidden; border-radius:16px;
+  background:#fff; border:1px solid #deded8; color:#141414;
+  display:flex; flex-direction:column;
+}
+.hackathon-card.event-card-a:hover,
+.registration-card.event-card-a:hover{
+  transform:translateY(-3px); border-color:#cfcfc7;
+  box-shadow:0 16px 38px rgba(0,0,0,.08);
+}
+.event-card-media{position:relative; flex:none}
+.event-card-media .event-banner{margin:0}
+.event-card-media .event-banner img{
+  width:100%; display:block; border-radius:0; object-fit:cover;
+  aspect-ratio:1920/700; max-height:none;
+}
+.event-card-media-fallback{
+  aspect-ratio:1920/700; display:grid; place-items:center;
+  background:linear-gradient(120deg,#0c0c0c,#161616 60%,#090909);
+}
+.event-card-pill{
+  position:absolute; top:12px; left:12px; z-index:2;
+  background:#a7d94b; color:#141414;
+  font:500 11px 'DM Mono',monospace; letter-spacing:1.5px;
+  padding:5px 11px; border-radius:999px; text-transform:uppercase;
+  max-width:calc(100% - 24px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.event-card-pill.dark{background:#141414; color:#fff}
+.event-card-body{padding:18px 20px 20px; display:flex; flex-direction:column; flex:1}
+.event-card-a .event-card-body h2{
+  font-size:24px; font-weight:900; letter-spacing:-.5px; line-height:1.1; margin:0;
+}
+.event-card-meta{
+  font:500 11.5px 'DM Mono',monospace; color:#888; letter-spacing:1px;
+  margin:7px 0 14px; text-transform:uppercase; line-height:1.6;
+}
+.event-card-team{
+  display:flex; justify-content:space-between; align-items:center; gap:12px;
+  background:#f8f8f5; border:1px solid #ecece6; border-radius:10px;
+  padding:11px 14px; margin-bottom:14px; font-size:13px;
+}
+.event-card-team small{
+  font:500 10px 'DM Mono',monospace; letter-spacing:1.5px; color:#999; display:block;
+}
+.event-card-team b{font-size:14px; overflow-wrap:anywhere}
+.event-card-team-status{text-align:right; flex:none}
+.event-card-team-status b{color:#5a8a12; text-transform:capitalize}
+.event-card-actions{display:flex; gap:10px; margin-top:auto}
+.event-card-actions > button{flex:1; min-width:0}
+.event-card-actions .student-join-btn{
+  flex:1.3; background:#a7d94b; border:1px solid #a7d94b; color:#141414;
+  font:800 13px Inter,system-ui,sans-serif; letter-spacing:.5px;
+  padding:12px 18px; border-radius:10px;
+}
+.event-card-actions .student-join-btn:hover:not(:disabled){
+  background:#97c93d; border-color:#97c93d; transform:translateY(-2px);
+}
+.event-card-actions .student-join-btn.joined,
+.event-card-actions .student-join-btn:disabled{
+  background:#eef6d9; border-color:#d5e4ad; color:#557216; cursor:default;
+}
+.event-card-actions .student-outline-btn{
+  background:#fff; color:#141414; border:1.5px solid #141414;
+  font:800 13px Inter,system-ui,sans-serif; letter-spacing:.5px;
+  padding:11px 18px; border-radius:10px;
+}
+.event-card-actions .student-outline-btn:hover{
+  color:#141414; border-color:#141414; background:#f8f8f5; transform:translateY(-2px);
+}
+.event-card-actions .student-primary-btn{
+  background:#a7d94b; color:#141414; border:1px solid #a7d94b;
+  font:800 13px Inter,system-ui,sans-serif; letter-spacing:.5px;
+  padding:12px 18px; border-radius:10px; width:100%;
+}
+.event-card-invite-input{
+  width:100%; padding:10px 12px; margin-top:10px;
+  border:1px solid #deded8; border-radius:10px; font-size:13px;
+  background:#fff; color:#141414;
+}
+@media(max-width:780px){
+  .event-card-body{padding:16px 16px 18px}
+  .event-card-a .event-card-body h2{font-size:22px}
+  .event-card-actions .student-join-btn,
+  .event-card-actions .student-outline-btn,
+  .event-card-actions .student-primary-btn{padding:12px 10px; font-size:12.5px}
+}
+/* Option A fixes — beat legacy card rules */
+.event-card-a .event-card-body h2{font-family:Inter,system-ui,sans-serif;color:#141414}
+.event-card-media .event-card-pill{background:#a7d94b;color:#141414}
+.event-card-media .event-card-pill.dark{background:#141414;color:#fff}
+.event-card-a .event-card-team b{color:#141414}
+.event-card-a .event-card-team .event-card-team-status b{color:#5a8a12}
+.event-card-a .event-card-team small{color:#999}
+.event-card-media .event-card-pill.dark{border:1px solid rgba(255,255,255,.4)}

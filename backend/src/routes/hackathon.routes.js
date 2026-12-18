@@ -58,6 +58,19 @@ import {
 
 /*
 |--------------------------------------------------------------------------
+| SPONSOR CONTROLLER (backlink cards)
+|--------------------------------------------------------------------------
+*/
+
+import {
+  listHackathonSponsors,
+  createHackathonSponsor,
+  updateHackathonSponsor,
+  deleteHackathonSponsor,
+} from "../controllers/sponsor.controller.js";
+
+/*
+|--------------------------------------------------------------------------
 | AUTH MIDDLEWARE
 |--------------------------------------------------------------------------
 */
@@ -501,6 +514,46 @@ router.get(
   requireAuth,
   requireRole("ORGANIZER", "ADMIN"),
   getHackathonParticipants
+);
+
+/*
+|--------------------------------------------------------------------------
+| SPONSORS (backlink cards)
+|
+| GET    /api/hackathons/:id/sponsors            (any signed-in user)
+| POST   /api/hackathons/:id/sponsors            (organizer/admin)
+| PUT    /api/hackathons/:id/sponsors/:sponsorId (organizer/admin)
+| DELETE /api/hackathons/:id/sponsors/:sponsorId (organizer/admin)
+|
+| Ownership (this event's organizer, or ADMIN) is checked in the
+| controller, same as the banner/dates endpoints.
+*/
+
+router.get(
+  "/:id/sponsors",
+  requireAuth,
+  listHackathonSponsors
+);
+
+router.post(
+  "/:id/sponsors",
+  requireAuth,
+  requireRole("ORGANIZER", "ADMIN"),
+  createHackathonSponsor
+);
+
+router.put(
+  "/:id/sponsors/:sponsorId",
+  requireAuth,
+  requireRole("ORGANIZER", "ADMIN"),
+  updateHackathonSponsor
+);
+
+router.delete(
+  "/:id/sponsors/:sponsorId",
+  requireAuth,
+  requireRole("ORGANIZER", "ADMIN"),
+  deleteHackathonSponsor
 );
 
 /*

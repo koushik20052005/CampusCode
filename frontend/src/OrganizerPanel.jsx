@@ -827,6 +827,99 @@ function Hackathons({
   const [dateEnd, setDateEnd] = useState("");
   const [datesMsg, setDatesMsg] = useState("");
   const [justPublished, setJustPublished] = useState("");
+  /* Sponsors with backlinks: per-event sponsor manager state */
+  const [sponsorsOpenId, setSponsorsOpenId] = useState(null);
+  const [sponsorList, setSponsorList] = useState([]);
+  const [sponsorsLoading, setSponsorsLoading] = useState(false);
+  const [sponsorForm, setSponsorForm] = useState({ name: "", logo_url: "", website_url: "", prize_text: "", sort_order: 0 });
+  const [editingSponsorId, setEditingSponsorId] = useState(null);
+  const [sponsorsMsg, setSponsorsMsg] = useState("");
+
+  const blankSponsorForm = (list) => ({
+    name: "",
+    logo_url: "",
+    website_url: "",
+    prize_text: "",
+    sort_order: list.length ? Math.max(...list.map((s) => Number(s.sort_order) || 0)) + 1 : 0,
+  });
+
+  const loadSponsors = async (h) => {
+    setSponsorsLoading(true);
+    try {
+      const result = await apiFetch(`/hackathons/${h.id}/sponsors`);
+      const list = result.sponsors || result.data || [];
+      setSponsorList(list);
+      if (!editingSponsorId) setSponsorForm(blankSponsorForm(list));
+    } catch (e) {
+      setSponsorsMsg(e.message || "Could not load sponsors.");
+    } finally {
+      setSponsorsLoading(false);
+    }
+  };
+
+  const openSponsorsEditor = (h) => {
+    setSponsorsOpenId(h.id);
+    setSponsorList([]);
+    setEditingSponsorId(null);
+    setSponsorForm(blankSponsorForm([]));
+    setSponsorsMsg("");
+    loadSponsors(h);
+  };
+
+  const editSponsor = (sponsor) => {
+    setEditingSponsorId(sponsor.id);
+    setSponsorForm({
+      name: sponsor.name || "",
+      logo_url: sponsor.logo_url || "",
+      website_url: sponsor.website_url || "",
+      prize_text: sponsor.prize_text || "",
+      sort_order: Number(sponsor.sort_order) || 0,
+    });
+    setSponsorsMsg("");
+  };
+
+  const saveSponsor = async (h) => {
+    setSponsorsMsg("");
+    await action(`sponsor-${h.id}`, async () => {
+      try {
+        const body = JSON.stringify({
+          name: sponsorForm.name.trim(),
+          logo_url: sponsorForm.logo_url.trim(),
+          website_url: sponsorForm.website_url.trim(),
+          prize_text: sponsorForm.prize_text.trim(),
+          sort_order: Number(sponsorForm.sort_order) || 0,
+        });
+        if (editingSponsorId) {
+          await apiFetch(`/hackathons/${h.id}/sponsors/${editingSponsorId}`, { method: "PUT", body });
+          setSponsorsMsg("Sponsor updated.");
+        } else {
+          await apiFetch(`/hackathons/${h.id}/sponsors`, { method: "POST", body });
+          setSponsorsMsg("Sponsor added. Students now see its card on the event page.");
+        }
+        setEditingSponsorId(null);
+        await loadSponsors(h);
+      } catch (e) {
+        setSponsorsMsg(e.message || "Could not save sponsor.");
+      }
+    });
+  };
+
+  const removeSponsor = async (h, sponsor) => {
+    if (!window.confirm(`Remove sponsor "${sponsor.name}" from "${h.title}"?`)) return;
+    await action(`sponsor-delete-${sponsor.id}`, async () => {
+      try {
+        await apiFetch(`/hackathons/${h.id}/sponsors/${sponsor.id}`, { method: "DELETE" });
+        if (editingSponsorId === sponsor.id) {
+          setEditingSponsorId(null);
+          setSponsorForm(blankSponsorForm(sponsorList));
+        }
+        setSponsorsMsg("Sponsor removed.");
+        await loadSponsors(h);
+      } catch (e) {
+        setSponsorsMsg(e.message || "Could not remove sponsor.");
+      }
+    });
+  };
 
   const openBannerEditor = (h) => {
     setBannerOpenId(h.id);
@@ -1014,6 +1107,10 @@ function Hackathons({
                       Dates
                     </button>
 
+                    <button className="outline-btn small" onClick={() => openSponsorsEditor(h)}>
+                      Sponsors
+                    </button>
+
                     {approval !== "PENDING" && approval !== "APPROVED" && publication !== "PUBLISHED" && (
                       <button className="green-btn small" disabled={busy === `approval-${h.id}`} onClick={() => action(`approval-${h.id}`, () => submitApproval(h.id))}>
                         {busy === `approval-${h.id}` ? <LoaderCircle size={13} className="spin"/> : <Send size={13}/>} Submit approval
@@ -1103,6 +1200,85 @@ function Hackathons({
                           {busy === `dates-${h.id}` ? <LoaderCircle size={13} className="spin"/> : null} Save dates
                         </button>
                         <button className="outline-btn small" onClick={() => setDatesOpenId(null)}>Close</button>
+                      </div>
+                    </div>
+                  )}
+
+                  {String(sponsorsOpenId) === String(h.id) && (
+                    <div className="hack-banner-editor">
+                      <p className="hack-banner-note">Sponsor cards show on the student event page — logo, brand name and prize text. Clicking a card opens the brand website (the backlink). Works in any state, even on live events.</p>
+                      {sponsorsLoading ? (
+                        <p className="hack-banner-note">Loading sponsors…</p>
+                      ) : sponsorList.length ? (
+                        <div className="hack-sponsor-list">
+                          {sponsorList.map((sponsor) => (
+                            <div className="hack-sponsor-row" key={sponsor.id}>
+                              {sponsor.logo_url
+                                ? <img className="hack-sponsor-logo" src={sponsor.logo_url} alt={`${sponsor.name} logo`} loading="lazy" />
+                                : <span className="hack-sponsor-logo hack-sponsor-logo-fallback">{String(sponsor.name || "?").slice(0, 1).toUpperCase()}</span>}
+                              <div className="hack-sponsor-meta">
+                                <strong>{sponsor.name}</strong>
+                                <span>{sponsor.prize_text || "No prize text"}</span>
+                                <a href={sponsor.website_url} target="_blank" rel="noopener noreferrer">{sponsor.website_url}</a>
+                              </div>
+                              <span className="status-pill">#{sponsor.sort_order}</span>
+                              <button className="outline-btn small" onClick={() => editSponsor(sponsor)}>Edit</button>
+                              <button className="danger-btn small" disabled={busy === `sponsor-delete-${sponsor.id}`} onClick={() => removeSponsor(h, sponsor)}>
+                                {busy === `sponsor-delete-${sponsor.id}` ? <LoaderCircle size={13} className="spin"/> : <X size={13}/>} Remove
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="hack-banner-note">No sponsors yet for this event. Add the first one below.</p>
+                      )}
+                      <label>BRAND NAME *</label>
+                      <input
+                        type="text"
+                        value={sponsorForm.name}
+                        onChange={(e) => setSponsorForm((f) => ({ ...f, name: e.target.value }))}
+                        placeholder="n8n"
+                      />
+                      <label>LOGO — IMAGE URL</label>
+                      <input
+                        type="url"
+                        value={sponsorForm.logo_url}
+                        onChange={(e) => setSponsorForm((f) => ({ ...f, logo_url: e.target.value }))}
+                        placeholder="https://…/logo.png"
+                      />
+                      {sponsorForm.logo_url.trim() && (
+                        <img className="hack-sponsor-logo-preview" src={sponsorForm.logo_url.trim()} alt="Sponsor logo preview" loading="lazy" />
+                      )}
+                      <label>WEBSITE URL (BACKLINK) *</label>
+                      <input
+                        type="url"
+                        value={sponsorForm.website_url}
+                        onChange={(e) => setSponsorForm((f) => ({ ...f, website_url: e.target.value }))}
+                        placeholder="https://n8n.io"
+                      />
+                      <label>PRIZE / OFFER TEXT</label>
+                      <input
+                        type="text"
+                        value={sponsorForm.prize_text}
+                        onChange={(e) => setSponsorForm((f) => ({ ...f, prize_text: e.target.value }))}
+                        placeholder="250 Cloud Pro licences for participants"
+                      />
+                      <label>DISPLAY ORDER (LOWER SHOWS FIRST)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={sponsorForm.sort_order}
+                        onChange={(e) => setSponsorForm((f) => ({ ...f, sort_order: e.target.value }))}
+                      />
+                      {sponsorsMsg && <p className="hack-banner-msg">{sponsorsMsg}</p>}
+                      <div className="hack-banner-actions">
+                        <button className="primary-btn small" disabled={busy === `sponsor-${h.id}`} onClick={() => saveSponsor(h)}>
+                          {busy === `sponsor-${h.id}` ? <LoaderCircle size={13} className="spin"/> : <Plus size={13}/>} {editingSponsorId ? "Save sponsor" : "Add sponsor"}
+                        </button>
+                        {editingSponsorId && (
+                          <button className="outline-btn small" onClick={() => { setEditingSponsorId(null); setSponsorForm(blankSponsorForm(sponsorList)); }}>Cancel edit</button>
+                        )}
+                        <button className="outline-btn small" onClick={() => setSponsorsOpenId(null)}>Close</button>
                       </div>
                     </div>
                   )}

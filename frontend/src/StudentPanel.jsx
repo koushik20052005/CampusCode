@@ -705,39 +705,38 @@ function HackathonsPage({ onOpen, onJoined }) {
             const joined = joinedIds.has(id);
             const isQuiz = item.event_type === "quiz";
             return (
-              <article className={`hackathon-card ${justJoinedId === id ? "join-celebrate" : ""}`} key={item.id}>
+              <article className={`hackathon-card event-card-a ${justJoinedId === id ? "join-celebrate" : ""}`} key={item.id}>
                 {justJoinedId === id && (<><span className="join-confetti"><i /><i /><i /><i /><i /><i /><i /><i /></span><span className="join-stamp">YOU'RE IN ✓</span></>)}
-                <EventBanner web={item.banner_web_url} mobile={item.banner_mobile_url} title={value(item.title, item.name, item.hackathon_name)} />
-                <div className="hackathon-card-top"><span>{value(item.code, item.slug, item.id)}</span><b>{value(item.status)}</b></div>
-                <div className="hackathon-card-brand">
-                  <HackathonMark title={value(item.title, item.name, item.hackathon_name)} />
+                <div className="event-card-media">
+                  {(item.banner_web_url || item.banner_mobile_url)
+                    ? <EventBanner web={item.banner_web_url} mobile={item.banner_mobile_url} title={value(item.title, item.name, item.hackathon_name)} />
+                    : <div className="event-card-media-fallback"><HackathonMark title={value(item.title, item.name, item.hackathon_name)} size={54} /></div>}
+                  <span className={`event-card-pill ${joined ? "dark" : ""}`}>{joined ? "✓ JOINED" : `● ${String(value(item.status, "OPEN")).toUpperCase()}`}</span>
+                </div>
+                <div className="event-card-body">
                   <h2>{value(item.title, item.name, item.hackathon_name)}</h2>
+                  <div className="event-card-meta">
+                    {[value(item.mode, item.event_mode), isQuiz ? "QUIZ · SOLO · TIMED" : value(item.track, item.category), isQuiz ? null : Number(item.max_team_size) === 1 ? "INDIVIDUAL" : item.max_team_size ? `TEAM UP TO ${item.max_team_size}` : value(item.team_size, item.teamSize), (item.start_date || item.startDate) ? `STARTS ${formatDate(item.start_date || item.startDate)}` : null].filter(Boolean).join(" · ").toUpperCase()}
+                  </div>
+                  <div className="hackathon-actions event-card-actions">
+                    <button
+                      onClick={() => join(item)}
+                      disabled={joined || joining === id || (item.invite_only && !(codeInputs[id] || "").trim())}
+                      className={`student-join-btn ${joined ? "joined" : ""}`}
+                    >
+                      {joined ? "✓ JOINED" : joining === id ? "JOINING..." : isQuiz ? "REGISTER FOR QUIZ ↗" : item.invite_only ? "JOIN WITH CODE ↗" : "JOIN EVENT ↗"}
+                    </button>
+                    <button onClick={() => onOpen(item)} className="student-outline-btn">VIEW DETAILS</button>
+                  </div>
+                  {item.invite_only && !joined && (
+                    <input
+                      className="event-card-invite-input"
+                      value={codeInputs[id] || ""}
+                      onChange={(e) => setCodeInputs((current) => ({ ...current, [id]: e.target.value }))}
+                      placeholder="Invite code (from your payment)"
+                    />
+                  )}
                 </div>
-                {isQuiz && <p><strong>QUIZ · SOLO · TIMED</strong></p>}
-                <p className="hackathon-desc">{value(item.description, item.short_description)}</p>
-                <div className="hackathon-data">
-                  <span><small>MODE</small>{value(item.mode, item.event_mode)}</span>
-                  <span><small>{isQuiz ? "FORMAT" : "TEAM SIZE"}</small>{isQuiz ? "Solo" : Number(item.max_team_size) === 1 ? "Individual" : item.max_team_size ? `Up to ${item.max_team_size}` : value(item.team_size, item.teamSize)}</span>
-                  <span><small>START</small>{formatDate(item.start_date || item.startDate)}</span>
-                </div>
-                <div className="hackathon-actions">
-                  <button
-                    onClick={() => join(item)}
-                    disabled={joined || joining === id || (item.invite_only && !(codeInputs[id] || "").trim())}
-                    className={`student-join-btn ${joined ? "joined" : ""}`}
-                  >
-                    {joined ? "✓ JOINED" : joining === id ? "JOINING..." : isQuiz ? "REGISTER FOR QUIZ ↗" : item.invite_only ? "JOIN WITH CODE ↗" : "JOIN EVENT ↗"}
-                  </button>
-                  <button onClick={() => onOpen(item)} className="student-outline-btn">VIEW DETAILS <b>↗</b></button>
-                </div>
-                {item.invite_only && !joined && (
-                  <input
-                    style={{ width: "100%", padding: "10px 12px", marginTop: 8, border: "1px solid #deded8", borderRadius: 7, fontSize: 13 }}
-                    value={codeInputs[id] || ""}
-                    onChange={(e) => setCodeInputs((current) => ({ ...current, [id]: e.target.value }))}
-                    placeholder="Invite code (from your payment)"
-                  />
-                )}
               </article>
             );
           })}
@@ -778,19 +777,28 @@ function RegistrationsPage({ onOpen }) {
       {!loading && !error && items.length > 0 && (
         <div className="registration-grid">
           {items.map((item, index) => (
-            <article className="registration-card" key={item.participant_id || item.registration_id || item.hackathon_id || index}>
-              <EventBanner web={item.hackathon?.banner_web_url || item.banner_web_url} mobile={item.hackathon?.banner_mobile_url || item.banner_mobile_url} title={value(item.hackathon?.title, item.title, item.name, item.hackathon_name)} />
-              <div><span>REGISTRATION</span></div>
-              <div className="hackathon-card-brand">
-                <HackathonMark title={value(item.hackathon?.title, item.title, item.name, item.hackathon_name)} />
-                <h2>{value(item.hackathon?.title, item.title, item.name, item.hackathon_name)}</h2>
+            <article className="registration-card event-card-a" key={item.participant_id || item.registration_id || item.hackathon_id || index}>
+              <div className="event-card-media">
+                {(item.hackathon?.banner_web_url || item.banner_web_url || item.hackathon?.banner_mobile_url || item.banner_mobile_url)
+                  ? <EventBanner web={item.hackathon?.banner_web_url || item.banner_web_url} mobile={item.hackathon?.banner_mobile_url || item.banner_mobile_url} title={value(item.hackathon?.title, item.title, item.name, item.hackathon_name)} />
+                  : <div className="event-card-media-fallback"><HackathonMark title={value(item.hackathon?.title, item.title, item.name, item.hackathon_name)} size={54} /></div>}
+                {["COMPLETED", "COMPLETE", "FINISHED", "CLOSED", "ARCHIVED"].includes(String(item.hackathon?.status || item.hackathon_status || "").toUpperCase())
+                  ? <span className="event-card-pill dark">CLOSED</span>
+                  : <span className="event-card-pill dark">{String(value(item.hackathon?.status, item.hackathon_status, "REGISTERED")).toUpperCase()}</span>}
               </div>
-              {["COMPLETED", "COMPLETE", "FINISHED", "CLOSED", "ARCHIVED"].includes(String(item.hackathon?.status || item.hackathon_status || "").toUpperCase()) && (
-                <span className="student-round-status">CLOSED</span>
-              )}
-              <p>STATUS: <strong>{value(item.registration_status, item.status, "REGISTERED")}</strong></p>
-              <p>TEAM: <strong>{value(item.team?.name, item.team_name, "NOT ASSIGNED")}</strong></p>
-              <button onClick={() => onOpen(item)} className="student-primary-btn">OPEN JOURNEY ↗</button>
+              <div className="event-card-body">
+                <h2>{value(item.hackathon?.title, item.title, item.name, item.hackathon_name)}</h2>
+                <div className="event-card-meta">
+                  {[(item.hackathon?.start_date || item.start_date) ? formatDate(item.hackathon?.start_date || item.start_date) : null, (item.hackathon?.end_date || item.end_date) ? `– ${formatDate(item.hackathon?.end_date || item.end_date)}` : null, value(item.hackathon?.mode, item.mode, item.event_mode)].filter(Boolean).join(" · ").toUpperCase()}
+                </div>
+                <div className="event-card-team">
+                  <div><small>YOUR TEAM</small><b>{value(item.team?.name, item.team_name, "NOT ASSIGNED")}</b></div>
+                  <div className="event-card-team-status"><small>STATUS</small><b>{value(item.registration_status, item.status, "REGISTERED")}</b></div>
+                </div>
+                <div className="hackathon-actions event-card-actions">
+                  <button onClick={() => onOpen(item)} className="student-primary-btn">OPEN JOURNEY ↗</button>
+                </div>
+              </div>
             </article>
           ))}
         </div>
@@ -889,6 +897,51 @@ function StudentRoundFlow({ rounds, roundStates, onGoToRound, eventCompleted }) 
             </div>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+/* Sponsors with backlinks — sponsor cards on the student event
+   page. Clicking a card opens the brand website (the backlink
+   sponsors asked for). Hidden entirely when no sponsors. */
+function EventSponsors({ hackathonId }) {
+  const [sponsors, setSponsors] = useState([]);
+
+  useEffect(() => {
+    if (!hackathonId) return;
+    let alive = true;
+    apiFetch(`/hackathons/${encodeURIComponent(hackathonId)}/sponsors`)
+      .then((result) => {
+        if (alive) setSponsors(unwrapList(result, ["sponsors", "data", "items"]));
+      })
+      .catch(() => { if (alive) setSponsors([]); });
+    return () => { alive = false; };
+  }, [hackathonId]);
+
+  if (!sponsors.length) return null;
+
+  return (
+    <div className="student-panel-card event-sponsors">
+      <div className="student-panel-title"><span>OUR SPONSORS</span></div>
+      <div className="event-sponsors-grid">
+        {sponsors.map((sponsor) => (
+          <a
+            key={sponsor.id}
+            className="event-sponsor-card"
+            href={sponsor.website_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={`Visit ${sponsor.name}`}
+          >
+            {sponsor.logo_url
+              ? <img className="event-sponsor-logo" src={sponsor.logo_url} alt={`${sponsor.name} logo`} loading="lazy" />
+              : <span className="event-sponsor-logo event-sponsor-logo-fallback">{initialsOf(sponsor.name)}</span>}
+            <strong>{sponsor.name}</strong>
+            {sponsor.prize_text && <p>{sponsor.prize_text}</p>}
+            <span className="event-sponsor-visit">Visit website ↗</span>
+          </a>
+        ))}
       </div>
     </div>
   );
@@ -1017,6 +1070,7 @@ function RegistrationDetail({ registration, onBack, bare, onGoToRounds, onGoToTe
             showTimer={selectedRound?.show_timer ?? (registration?.show_timer === true || registration?.hackathon?.show_timer === true)}
           />
         )}
+        <EventSponsors hackathonId={id} />
         </>
       )}
     </section>
