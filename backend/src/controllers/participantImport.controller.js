@@ -141,7 +141,18 @@ const cleanPayload = (body, maxTeams = MAX_TEAMS_PER_REQUEST) => {
 | client + hackathon ownership check. Throws err.status=400
 | for staff-account emails. One transaction per call.
 */
-async function runImportBatch(client, hackathon, user, payload, dryRun, generatePasswords) {
+let tempColumnsCache = null;
+async function hasTempPasswordColumns(client) {
+  if (tempColumnsCache !== null) return tempColumnsCache;
+  const r = await client.query(
+    `SELECT 1 FROM information_schema.columns
+     WHERE table_name = 'users' AND column_name = 'must_change_password'`
+  );
+  tempColumnsCache = r.rows.length > 0;
+  return tempColumnsCache;
+}
+
+async function runImportBatch(client, hackathon, user, payload, dryRun, generatePasswords, tempPasswordEmail = false) {
   const hackathonId = hackathon.id;
   const allEmails = payload.teams.flatMap((t) =>
     t.members.map((m) => m.email)
@@ -175,6 +186,7 @@ async function runImportBatch(client, hackathon, user, payload, dryRun, generate
   const summary = {
     dryRun,
     generatePasswords,
+    tempPasswordEmail,
     hackathon: hackathon.title,
     publicationStatus: hackathon.publication_status,
     teamsInPayload: payload.teams.length,
@@ -215,18 +227,36 @@ async function runImportBatch(client, hackathon, user, payload, dryRun, generate
     for (const member of team.members) {
       let user = existingByEmail.get(member.email);
       if (!user) {
-        const password = generatePasswords
-          ? generatePassword()
-          : crypto.randomBytes(32).toString("hex");
-        const passwordHash = await bcrypt.hash(password, generatePasswords ? 12 : 4); // cost 4 only for random unusable passwords
+        // Temp-password mode: password = the student's own email
+        // (announced in the group, forced change on first login).
+        // Low bcrypt cost is fine here — the temp password is
+        // known by design and replaced at first login (cost 12).
+        const password = tempPasswordEmail
+          ? member.email
+          : generatePasswords
+            ? generatePassword()
+            : crypto.randomBytes(32).toString("hex");
+        const passwordHash = await bcrypt.hash(
+          password,
+          tempPasswordEmail ? 8 : generatePasswords ? 12 : 4
+        ); // cost 4 only for random unusable passwords
         const campusCodeId = generateCampusCodeId();
+        const tempCols = tempPasswordEmail && (await hasTempPasswordColumns(client));
         const inserted = await client.query(
-          `INSERT INTO users
-             (name, email, password_hash, role, campus_code_id,
-              age_confirmed, age_confirmed_at, college_name, import_batch_id)
-           VALUES ($1, $2, $3, 'STUDENT', $4, TRUE, NOW(), $5, $6)
-           ON CONFLICT (email) DO NOTHING
-           RETURNING id, email, name, campus_code_id`,
+          tempCols
+            ? `INSERT INTO users
+                 (name, email, password_hash, role, campus_code_id,
+                  age_confirmed, age_confirmed_at, college_name, import_batch_id,
+                  must_change_password, temp_password_set_at)
+               VALUES ($1, $2, $3, 'STUDENT', $4, TRUE, NOW(), $5, $6, TRUE, NOW())
+               ON CONFLICT (email) DO NOTHING
+               RETURNING id, email, name, campus_code_id`
+            : `INSERT INTO users
+                 (name, email, password_hash, role, campus_code_id,
+                  age_confirmed, age_confirmed_at, college_name, import_batch_id)
+               VALUES ($1, $2, $3, 'STUDENT', $4, TRUE, NOW(), $5, $6)
+               ON CONFLICT (email) DO NOTHING
+               RETURNING id, email, name, campus_code_id`,
           [
             member.name,
             member.email,
@@ -244,7 +274,7 @@ async function runImportBatch(client, hackathon, user, payload, dryRun, generate
             username: member.name,
             ccId: user.campus_code_id,
             email: member.email,
-            ...(generatePasswords ? { password } : {}),
+            ...(generatePasswords || tempPasswordEmail ? { password } : {}),
             team: team.name,
             role: member.role,
             account: "New",
@@ -286,12 +316,38 @@ async function runImportBatch(client, hackathon, user, payload, dryRun, generate
 
     const leader = memberIds.find((m) => m.role === "LEADER");
 
+    // Global duplicate-name guard (across UI chunks / delta
+    // imports): an existing team with this name but a DIFFERENT
+    // leader is a different intended team that happens to share
+    // the name — suffix it instead of merging members into it.
+    // Same leader = same team re-imported, reuse as before.
+    let finalTeamName = team.name;
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const clash = await client.query(
+        `SELECT id, leader_id FROM teams WHERE hackathon_id = $1 AND name = $2`,
+        [hackathonId, finalTeamName]
+      );
+      if (clash.rows.length === 0) break;
+      if (String(clash.rows[0].leader_id) === String(leader.userId)) break;
+      const tag = (team.unstopTeamId || String(attempt + 2)).slice(-4);
+      finalTeamName = attempt === 0
+        ? `${team.name} (${tag})`.slice(0, 150)
+        : `${team.name} (${tag}-${attempt + 1})`.slice(0, 150);
+    }
+    if (finalTeamName !== team.name) {
+      for (const cred of credentials) {
+        if (cred.team === team.name && memberIds.some((m) => m.email === cred.email)) {
+          cred.team = finalTeamName;
+        }
+      }
+    }
+
     const teamResult = await client.query(
       `INSERT INTO teams (hackathon_id, name, leader_id, import_batch_id)
        VALUES ($1, $2, $3, $4)
        ON CONFLICT (hackathon_id, name) DO NOTHING
        RETURNING id`,
-      [hackathonId, team.name, leader.userId, batchId]
+      [hackathonId, finalTeamName, leader.userId, batchId]
     );
     let teamId;
     if (teamResult.rows.length > 0) {
@@ -300,7 +356,7 @@ async function runImportBatch(client, hackathon, user, payload, dryRun, generate
     } else {
       const found = await client.query(
         `SELECT id FROM teams WHERE hackathon_id = $1 AND name = $2`,
-        [hackathonId, team.name]
+        [hackathonId, finalTeamName]
       );
       teamId = found.rows[0].id;
     }
@@ -542,6 +598,7 @@ export async function importHackathonParticipantsCsv(req, res) {
   const dryRun = req.body?.dryRun === true;
   // Passwords only on a real import when explicitly requested.
   const generatePasswords = !dryRun && req.body?.generatePasswords === true;
+  const tempPasswordEmail = !dryRun && req.body?.tempPasswordEmail === true;
   const csvText = typeof req.body?.csvText === "string" ? req.body.csvText : "";
   const batchLabel = String(req.body?.batchTag || req.body?.batchLabel || "").trim()
     || `csv-import-${new Date().toISOString().slice(0, 10)}`;
@@ -580,6 +637,7 @@ export async function importHackathonParticipantsCsv(req, res) {
   const baseSummary = {
     dryRun,
     generatePasswords,
+    tempPasswordEmail,
     batchLabel,
     rowsInCsv: parsed.rowsTotal,
     excluded: parsed.excluded,
@@ -630,7 +688,7 @@ export async function importHackathonParticipantsCsv(req, res) {
       const chunk = allTeams.slice(i, i + CSV_CHUNK_TEAMS);
       const { summary, credentials: chunkCredentials } = await runImportBatch(
         client, hackathon, req.user,
-        { batchLabel, teams: chunk }, false, generatePasswords
+        { batchLabel, teams: chunk }, false, generatePasswords, tempPasswordEmail
       );
       totals.usersCreated += summary.usersCreated || 0;
       totals.teamsCreated += summary.teamsCreated || 0;
@@ -638,7 +696,7 @@ export async function importHackathonParticipantsCsv(req, res) {
       totals.membersAdded += summary.membersAdded || 0;
       totals.usersExisting += summary.usersExisting || 0;
       totals.teamsExisting += summary.teamsExisting || 0;
-      if (generatePasswords) credentials.push(...chunkCredentials);
+      if (generatePasswords || tempPasswordEmail) credentials.push(...chunkCredentials);
     }
     return res.json({
       success: true,
@@ -656,6 +714,331 @@ export async function importHackathonParticipantsCsv(req, res) {
       success: false,
       message: "Import failed partway. It is idempotent — fix the cause and re-run the same file; already-imported rows will be skipped.",
       errors: parsed.errors,
+    });
+  } finally {
+    client.release();
+  }
+}
+
+/*
+|--------------------------------------------------------------------------
+| SET TEMP PASSWORDS (password = student's own email)
+|--------------------------------------------------------------------------
+|
+| POST /api/hackathons/:id/import-participants/set-temp-passwords
+|   Body: { batchLabel }
+|
+| For NEW accounts created by that import batch only
+| (users.import_batch_id tag; pre-existing linked accounts are
+| never tagged, so they are never touched). Sets
+| password_hash = bcrypt(lowercase email), must_change_password
+| = true. Guarded by temp_password_set_at IS NULL, so re-running
+| can never reset a password a student already changed.
+*/
+
+async function loadOwnedHackathon(client, req, res) {
+  const result = await client.query(
+    `SELECT id, title, organizer_id, publication_status, max_teams
+     FROM hackathons WHERE id = $1`,
+    [req.params.id]
+  );
+  const hackathon = result.rows[0];
+  if (!hackathon) {
+    res.status(404).json({ success: false, message: "Hackathon not found" });
+    return null;
+  }
+  if (req.user.role !== "ADMIN" && String(hackathon.organizer_id) !== String(req.user.id)) {
+    res.status(403).json({ success: false, message: "Only this event's organizer can do this." });
+    return null;
+  }
+  return hackathon;
+}
+
+export async function setImportTempPasswords(req, res) {
+  const batchLabel = String(req.body?.batchLabel || req.body?.batchTag || "").trim();
+  if (!batchLabel) {
+    return res.status(400).json({ success: false, message: "batchLabel is required." });
+  }
+  const client = await pool.connect();
+  try {
+    const hackathon = await loadOwnedHackathon(client, req, res);
+    if (!hackathon) return;
+    if (!(await hasTempPasswordColumns(client))) {
+      return res.status(503).json({
+        success: false,
+        message: "Migration 042 has not applied yet. Wait a minute after deploy and retry.",
+      });
+    }
+    const batch = await client.query(
+      `SELECT id FROM hackathon_import_batches WHERE hackathon_id = $1 AND label = $2`,
+      [hackathon.id, batchLabel]
+    );
+    if (batch.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: `No import batch "${batchLabel}" found for this event.`,
+      });
+    }
+    const targets = await client.query(
+      `SELECT id, email FROM users
+       WHERE import_batch_id = $1 AND role = 'STUDENT'
+         AND temp_password_set_at IS NULL`,
+      [batch.rows[0].id]
+    );
+    const already = await client.query(
+      `SELECT COUNT(*)::int AS n FROM users
+       WHERE import_batch_id = $1 AND role = 'STUDENT'
+         AND temp_password_set_at IS NOT NULL`,
+      [batch.rows[0].id]
+    );
+
+    // Hash in parallel batches; cost 8 is fine for a known temp
+    // password that is force-changed at first login (cost 12).
+    let updated = 0;
+    const rows = targets.rows;
+    for (let i = 0; i < rows.length; i += 25) {
+      const slice = rows.slice(i, i + 25);
+      const hashes = await Promise.all(
+        slice.map((u) => bcrypt.hash(u.email.toLowerCase(), 8))
+      );
+      await client.query("BEGIN");
+      try {
+        for (let j = 0; j < slice.length; j++) {
+          const r = await client.query(
+            `UPDATE users
+             SET password_hash = $1, must_change_password = TRUE,
+                 temp_password_set_at = NOW()
+             WHERE id = $2 AND temp_password_set_at IS NULL`,
+            [hashes[j], slice[j].id]
+          );
+          updated += r.rowCount;
+        }
+        await client.query("COMMIT");
+      } catch (e) {
+        await client.query("ROLLBACK");
+        throw e;
+      }
+    }
+
+    return res.json({
+      success: true,
+      summary: {
+        hackathon: hackathon.title,
+        batchLabel,
+        tempPasswordsSet: updated,
+        alreadySetSkipped: already.rows[0].n,
+      },
+      message: `Temp passwords set for ${updated} imported students. They log in with their email as password and must change it on first login. Existing accounts were not touched.`,
+    });
+  } catch (error) {
+    console.error("setImportTempPasswords error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Setting temp passwords failed partway. It is safe to re-run — already-set students are skipped.",
+    });
+  } finally {
+    client.release();
+  }
+}
+
+/*
+|--------------------------------------------------------------------------
+| REPAIR MERGED TEAMS
+|--------------------------------------------------------------------------
+|
+| POST /api/hackathons/:id/import-participants/repair-teams
+|   Body: { csvText, dryRun, excludeNames, excludeEmails }
+|
+| The first import chunked the CSV in the UI, so duplicate team
+| names across chunks merged into one portal team. This re-reads
+| the same CSV (intended grouping), matches students by email,
+| and splits merged portal teams back into the intended teams:
+| creates the suffixed team, moves leader+members, fixes
+| leader_id. Accounts, passwords and registrations untouched.
+| Dry run reports exactly what would move. Idempotent.
+*/
+
+export async function repairMergedTeams(req, res) {
+  const dryRun = req.body?.dryRun === true;
+  const csvText = typeof req.body?.csvText === "string" ? req.body.csvText : "";
+  if (!csvText) {
+    return res.status(400).json({ success: false, message: "csvText is required (choose the same CSV file)." });
+  }
+  if (csvText.length > MAX_CSV_CHARS) {
+    return res.status(400).json({ success: false, message: "CSV file too large (max 5 MB)." });
+  }
+  let intended;
+  try {
+    const parsed = parseUnstopCsv(csvText, {
+      excludeNames: Array.isArray(req.body?.excludeNames) ? req.body.excludeNames : [],
+      excludeEmails: Array.isArray(req.body?.excludeEmails) ? req.body.excludeEmails : [],
+    });
+    intended = cleanPayload(
+      { batchLabel: "repair", teams: parsed.teams },
+      Number.MAX_SAFE_INTEGER
+    ).teams;
+  } catch (e) {
+    return res.status(400).json({ success: false, message: e.message });
+  }
+
+  const client = await pool.connect();
+  try {
+    const hackathon = await loadOwnedHackathon(client, req, res);
+    if (!hackathon) return;
+
+    const portalTeams = await client.query(
+      `SELECT id, name, leader_id FROM teams WHERE hackathon_id = $1`,
+      [hackathon.id]
+    );
+    const portalMembers = await client.query(
+      `SELECT tm.team_id, tm.user_id, tm.role, u.email
+       FROM team_members tm JOIN users u ON u.id = tm.user_id
+       JOIN teams t ON t.id = tm.team_id
+       WHERE t.hackathon_id = $1`,
+      [hackathon.id]
+    );
+    const teamById = new Map(portalTeams.rows.map((t) => [t.id, t]));
+    const teamByName = new Map(portalTeams.rows.map((t) => [t.name.toLowerCase(), t]));
+    const membersOfTeam = new Map();
+    const teamOfEmail = new Map();
+    for (const m of portalMembers.rows) {
+      if (!membersOfTeam.has(m.team_id)) membersOfTeam.set(m.team_id, []);
+      membersOfTeam.get(m.team_id).push(m);
+      teamOfEmail.set(m.email.toLowerCase(), m);
+    }
+
+    // Plan: an intended team is correct when all its members sit
+    // in one portal team whose member set equals the intended set.
+    const plan = [];
+    let alreadyCorrect = 0;
+    let missingStudents = 0;
+    for (const team of intended) {
+      const present = team.members.filter((m) => teamOfEmail.has(m.email));
+      missingStudents += team.members.length - present.length;
+      if (present.length === 0) continue;
+      const portalTeamIds = new Set(present.map((m) => teamOfEmail.get(m.email).team_id));
+      const onlyTeamId = portalTeamIds.size === 1 ? [...portalTeamIds][0] : null;
+      const portalSet = onlyTeamId
+        ? new Set((membersOfTeam.get(onlyTeamId) || []).map((m) => m.email.toLowerCase()))
+        : new Set();
+      const intendedSet = new Set(present.map((m) => m.email));
+      const exact =
+        onlyTeamId &&
+        portalSet.size === intendedSet.size &&
+        [...intendedSet].every((e) => portalSet.has(e));
+      if (exact) {
+        alreadyCorrect += 1;
+        continue;
+      }
+      plan.push({
+        intendedName: team.name,
+        unstopTeamId: team.unstopTeamId,
+        members: present,
+        fromTeamNames: [...portalTeamIds].map((id) => teamById.get(id)?.name || "?"),
+      });
+    }
+
+    const summary = {
+      dryRun,
+      hackathon: hackathon.title,
+      intendedTeams: intended.length,
+      portalTeamsBefore: portalTeams.rows.length,
+      alreadyCorrect,
+      teamsToRepair: plan.length,
+      membersToMove: plan.reduce((n, p) => n + p.members.length, 0),
+      missingStudents,
+      details: plan.map((p) => ({
+        team: p.intendedName,
+        members: p.members.length,
+        currentlyIn: p.fromTeamNames,
+      })),
+    };
+    if (dryRun) return res.json({ success: true, summary });
+
+    await client.query("BEGIN");
+    let teamsCreated = 0;
+    let membersMoved = 0;
+    for (const step of plan) {
+      const leaderMember = step.members.find((m) => m.role === "LEADER") || step.members[0];
+      const leaderRow = teamOfEmail.get(leaderMember.email);
+      // Resolve target team: intended name, unless taken by a
+      // different leader (then suffix like the import does).
+      let targetName = step.intendedName;
+      let target = teamByName.get(targetName.toLowerCase());
+      if (target && String(target.leader_id) !== String(leaderRow.user_id)) {
+        const tag = (step.unstopTeamId || "team").slice(-4);
+        targetName = `${step.intendedName} (${tag})`.slice(0, 150);
+        target = teamByName.get(targetName.toLowerCase());
+        if (target && String(target.leader_id) !== String(leaderRow.user_id)) {
+          targetName = `${step.intendedName} (${tag}-2)`.slice(0, 150);
+          target = teamByName.get(targetName.toLowerCase());
+        }
+      }
+      let targetId;
+      if (target) {
+        targetId = target.id;
+        await client.query(`UPDATE teams SET leader_id = $1 WHERE id = $2`, [
+          leaderRow.user_id,
+          targetId,
+        ]);
+      } else {
+        const created = await client.query(
+          `INSERT INTO teams (hackathon_id, name, leader_id)
+           VALUES ($1, $2, $3) RETURNING id, name, leader_id`,
+          [hackathon.id, targetName, leaderRow.user_id]
+        );
+        targetId = created.rows[0].id;
+        teamByName.set(targetName.toLowerCase(), created.rows[0]);
+        teamsCreated += 1;
+      }
+      for (const member of step.members) {
+        const row = teamOfEmail.get(member.email);
+        if (String(row.team_id) === String(targetId)) {
+          await client.query(
+            `UPDATE team_members SET role = $1 WHERE team_id = $2 AND user_id = $3`,
+            [member.role, targetId, row.user_id]
+          );
+          continue;
+        }
+        await client.query(
+          `DELETE FROM team_members WHERE team_id = $1 AND user_id = $2`,
+          [row.team_id, row.user_id]
+        );
+        await client.query(
+          `INSERT INTO team_members (team_id, user_id, role)
+           VALUES ($1, $2, $3)
+           ON CONFLICT (team_id, user_id) DO UPDATE SET role = EXCLUDED.role`,
+          [targetId, row.user_id, member.role]
+        );
+        membersMoved += 1;
+      }
+    }
+    // Remove portal teams left empty by the split (merged shells).
+    const emptied = await client.query(
+      `DELETE FROM teams t
+       WHERE t.hackathon_id = $1
+         AND NOT EXISTS (SELECT 1 FROM team_members tm WHERE tm.team_id = t.id)
+       RETURNING t.name`,
+      [hackathon.id]
+    );
+    await client.query("COMMIT");
+
+    return res.json({
+      success: true,
+      summary: {
+        ...summary,
+        teamsCreated,
+        membersMoved,
+        emptyTeamsRemoved: emptied.rows.map((r) => r.name),
+      },
+      message: `Repair complete: ${teamsCreated} teams created, ${membersMoved} members moved into their correct teams.`,
+    });
+  } catch (error) {
+    try { await client.query("ROLLBACK"); } catch { /* no txn */ }
+    console.error("repairMergedTeams error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Team repair failed and was rolled back. Nothing was changed.",
     });
   } finally {
     client.release();

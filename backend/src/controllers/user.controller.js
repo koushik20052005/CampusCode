@@ -1,4 +1,75 @@
+import bcrypt from "bcryptjs";
 import pool from "../config/db.js";
+import { checkPasswordStrength } from "../utils/password.util.js";
+
+/* =========================================================
+   CHANGE MY PASSWORD
+   Used by the forced first-login change for imported
+   students (temp password = their email) and available to
+   any signed-in user who knows their current password.
+========================================================= */
+
+export async function changeMyPassword(req, res) {
+  try {
+    const currentPassword = String(req.body?.currentPassword || "");
+    const newPassword = String(req.body?.newPassword || "");
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "Current and new password are required.",
+      });
+    }
+    const result = await pool.query(
+      `SELECT id, email, password_hash FROM users WHERE id = $1`,
+      [req.user.id]
+    );
+    const user = result.rows[0];
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+    const matches = await bcrypt.compare(currentPassword, user.password_hash);
+    if (!matches) {
+      return res.status(401).json({
+        success: false,
+        message: "Current password is incorrect.",
+      });
+    }
+    if (newPassword.toLowerCase() === user.email.toLowerCase()) {
+      return res.status(400).json({
+        success: false,
+        message: "New password cannot be your email address.",
+      });
+    }
+    const strength = checkPasswordStrength(newPassword);
+    if (!strength.ok) {
+      return res.status(400).json({ success: false, message: strength.message });
+    }
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+    try {
+      await pool.query(
+        `UPDATE users SET password_hash = $1, must_change_password = FALSE
+         WHERE id = $2`,
+        [passwordHash, user.id]
+      );
+    } catch (updateError) {
+      if (updateError.code !== "42703") throw updateError;
+      await pool.query(
+        `UPDATE users SET password_hash = $1 WHERE id = $2`,
+        [passwordHash, user.id]
+      );
+    }
+    return res.json({
+      success: true,
+      message: "Password updated. Welcome to CampusCode!",
+    });
+  } catch (error) {
+    console.error("CHANGE PASSWORD ERROR:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to update password. Try again.",
+    });
+  }
+}
 
 /* =========================================================
    GET MY DIGITAL ID / PROFILE

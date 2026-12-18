@@ -5,6 +5,7 @@ import {
   getPublicProfile,
   updateMyProfile,
   getAllUsers,
+  changeMyPassword,
 } from "../controllers/user.controller.js";
 
 import {
@@ -41,6 +42,14 @@ router.put(
   "/me",
   requireAuth,
   updateMyProfile
+);
+
+/* Change password (forced first-login change for imported
+   students + voluntary change with current password). */
+router.post(
+  "/me/change-password",
+  requireAuth,
+  changeMyPassword
 );
 
 /* =========================================================

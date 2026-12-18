@@ -849,6 +849,10 @@ function Hackathons({
     ["Namitha A","Megha Pagare","Mohammad Taha Shaikh","Manikanta Kandimalla","Soudamini Bushipaka","Gopireddy Purna Chandu Reddy","Shanmukha Mahesh Arasavilli","Karra Samanvitha","Kotagiri Rukwitha","Boppidi Manisha","Balamanikanta Tirunagaram"].join("\n")
   );
   const [importGeneratePasswords, setImportGeneratePasswords] = useState(true);
+  const [importTempPassword, setImportTempPassword] = useState(true);
+  const [confirmTempPasswords, setConfirmTempPasswords] = useState(false);
+  const [repairSummary, setRepairSummary] = useState(null);
+  const [confirmRepair, setConfirmRepair] = useState(false);
   const [importCredentials, setImportCredentials] = useState([]);
   const [importSummary, setImportSummary] = useState(null);
   const [importErrors, setImportErrors] = useState([]);
@@ -936,6 +940,63 @@ function Hackathons({
     setImportErrors([]);
     setImportMsg("");
     setConfirmImport(false);
+    setConfirmTempPasswords(false);
+    setRepairSummary(null);
+    setConfirmRepair(false);
+  };
+
+  /* Temp passwords for an already-imported batch: password =
+     student's email, forced change on first login. Only new
+     accounts from the batch tag; existing accounts untouched;
+     re-running never resets a changed password. */
+  const runSetTempPasswords = async (h) => {
+    if (!confirmTempPasswords) {
+      setConfirmTempPasswords(true);
+      setImportMsg(`Click "Confirm set temp passwords" to set password = email for new accounts in batch "${importBatchTag.trim()}". Existing accounts are not touched, and students must change it on first login.`);
+      return;
+    }
+    setConfirmTempPasswords(false);
+    await action(`temp-pw-${h.id}`, async () => {
+      try {
+        setImportMsg("Setting temp passwords…");
+        const result = await apiFetch(`/hackathons/${h.id}/import-participants/set-temp-passwords`, {
+          method: "POST",
+          body: JSON.stringify({ batchLabel: importBatchTag.trim() }),
+        });
+        setImportMsg(result.message || "Temp passwords set.");
+      } catch (err) {
+        setImportMsg(err.message || "Setting temp passwords failed. Safe to retry.");
+      }
+    });
+  };
+
+  /* Repair duplicate-name teams merged by chunked import.
+     Uses the chosen CSV as the intended grouping. */
+  const runRepairTeams = async (h, dryRun) => {
+    if (!importCsvText) { setImportMsg("Choose the same CSV file first, then repair."); return; }
+    if (!dryRun && !confirmRepair) {
+      setConfirmRepair(true);
+      setImportMsg("Click \"Confirm repair\" to split merged teams into the CSV's intended teams. Accounts and passwords are not touched.");
+      return;
+    }
+    setConfirmRepair(false);
+    const excludeNames = importExcludeNames.split("\n").map((n) => n.trim()).filter(Boolean);
+    await action(`repair-${h.id}`, async () => {
+      try {
+        setImportMsg(dryRun ? "Checking merged teams…" : "Repairing merged teams…");
+        const result = await apiFetch(`/hackathons/${h.id}/import-participants/repair-teams`, {
+          method: "POST",
+          body: JSON.stringify({ csvText: importCsvText, dryRun, excludeNames }),
+        });
+        setRepairSummary(result.summary || null);
+        setImportMsg(dryRun
+          ? "Repair dry run complete — nothing was changed. Review counts, then confirm repair."
+          : (result.message || "Repair complete."));
+        if (!dryRun) await onRefresh();
+      } catch (err) {
+        setImportMsg(err.message || "Team repair failed. Nothing was changed.");
+      }
+    });
   };
 
   const onImportFile = async (e) => {
@@ -964,6 +1025,7 @@ function Hackathons({
           csvText,
           dryRun: chunkDryRun,
           generatePasswords,
+          tempPasswordEmail: !chunkDryRun && importTempPassword,
           batchTag: importBatchTag.trim(),
           excludeNames,
         }),
@@ -971,7 +1033,7 @@ function Hackathons({
     await action(`import-${h.id}`, async () => {
       const collectedCredentials = [];
       try {
-        if (dryRun || !importGeneratePasswords) {
+        if (dryRun || (!importGeneratePasswords && !importTempPassword)) {
           setImportMsg(dryRun ? "Running dry run…" : "Importing… this can take a minute for large files. Do not close this tab.");
           const result = await postChunk(importCsvText, dryRun, false);
           setImportSummary(result.summary || null);
@@ -987,14 +1049,14 @@ function Hackathons({
           const allErrors = [];
           for (let i = 0; i < chunks.length; i++) {
             setImportMsg(`Importing chunk ${i + 1} of ${chunks.length} — generating passwords and teams. Do not close this tab.`);
-            const result = await postChunk(chunks[i], false, true);
+            const result = await postChunk(chunks[i], false, importGeneratePasswords);
             const s = result.summary || {};
             for (const k of Object.keys(totals)) totals[k] += s[k] || 0;
             allErrors.push(...(result.errors || []));
             collectedCredentials.push(...(result.credentials || []));
             setImportCredentials([...collectedCredentials]);
           }
-          setImportSummary({ dryRun: false, generatePasswords: true, ...totals, credentialsCount: collectedCredentials.length });
+          setImportSummary({ dryRun: false, generatePasswords: importGeneratePasswords, ...totals, credentialsCount: collectedCredentials.length });
           setImportErrors(allErrors);
           downloadCredentialsSheet(collectedCredentials);
           setImportMsg(`Import complete — ${collectedCredentials.length} rows in the credentials sheet (downloaded). Keep that file safe: it contains generated passwords. Students see the event once it is published.`);
@@ -1497,6 +1559,11 @@ function Hackathons({
                         Generate passwords + download credentials sheet (Excel CSV: name, username, CC ID, email, password, team, role)
                       </label>
                       <p className="hack-banner-note">New accounts get a generated password in the sheet; existing accounts are linked and marked "existing account" — their password is never reset. Dry run never generates passwords. Keep the downloaded sheet safe.</p>
+                      <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+                        <input type="checkbox" checked={importTempPassword} onChange={(e) => setImportTempPassword(e.target.checked)} />
+                        Temp password = email (forced change on first login) — no credential mail needed
+                      </label>
+                      <p className="hack-banner-note">New accounts can log in with their email as both email and password, then must set a real password before the dashboard opens. Announce this in the WhatsApp group. Existing accounts are never touched.</p>
                       {importMsg && <p className="hack-banner-msg">{importMsg}</p>}
                       {importSummary && (
                         <div className="hack-tags">
@@ -1511,6 +1578,21 @@ function Hackathons({
                           {importSummary.usersCreated !== undefined && <span>Accounts created {importSummary.usersCreated}</span>}
                           {importSummary.teamsCreated !== undefined && <span>Teams created {importSummary.teamsCreated}</span>}
                           {importSummary.participantsAdded !== undefined && <span>Registrations added {importSummary.participantsAdded}</span>}
+                        </div>
+                      )}
+                      {repairSummary && (
+                        <div className="hack-tags">
+                          <span>{repairSummary.dryRun ? "Repair dry run" : "Repaired"}</span>
+                          <span>Intended teams {repairSummary.intendedTeams}</span>
+                          <span>Portal teams {repairSummary.portalTeamsBefore}</span>
+                          <span>Already correct {repairSummary.alreadyCorrect}</span>
+                          <span>Teams to repair {repairSummary.teamsToRepair}</span>
+                          <span>Students in them {repairSummary.membersToMove}</span>
+                          {repairSummary.teamsCreated !== undefined && <span>Teams created {repairSummary.teamsCreated}</span>}
+                          {repairSummary.membersMoved !== undefined && <span>Members moved {repairSummary.membersMoved}</span>}
+                          {(repairSummary.details || []).map((d, i) => (
+                            <span key={i}>{d.team}: {d.members} students</span>
+                          ))}
                         </div>
                       )}
                       {importErrors.length > 0 && (
@@ -1539,6 +1621,33 @@ function Hackathons({
                         {importCredentials.length > 0 && (
                           <button type="button" className="outline-btn small" onClick={() => downloadCredentialsSheet(importCredentials)}>
                             Download credentials sheet again ({importCredentials.length} rows)
+                          </button>
+                        )}
+                        {confirmTempPasswords ? (
+                          <>
+                            <button type="button" className="primary-btn small" disabled={busy === `temp-pw-${h.id}`} onClick={() => runSetTempPasswords(h)}>
+                              {busy === `temp-pw-${h.id}` ? <LoaderCircle size={13} className="spin"/> : <Check size={13}/>} Confirm set temp passwords
+                            </button>
+                            <button type="button" className="outline-btn small" onClick={() => { setConfirmTempPasswords(false); setImportMsg(""); }}>Cancel</button>
+                          </>
+                        ) : (
+                          <button type="button" className="outline-btn small" disabled={busy === `temp-pw-${h.id}`} onClick={() => runSetTempPasswords(h)}>
+                            Set temp passwords (email)
+                          </button>
+                        )}
+                        <button type="button" className="outline-btn small" disabled={busy === `repair-${h.id}` || !importCsvText} onClick={() => runRepairTeams(h, true)}>
+                          Repair merged teams (dry run)
+                        </button>
+                        {confirmRepair ? (
+                          <>
+                            <button type="button" className="primary-btn small" disabled={busy === `repair-${h.id}`} onClick={() => runRepairTeams(h, false)}>
+                              {busy === `repair-${h.id}` ? <LoaderCircle size={13} className="spin"/> : <Check size={13}/>} Confirm repair
+                            </button>
+                            <button type="button" className="outline-btn small" onClick={() => { setConfirmRepair(false); setImportMsg(""); }}>Cancel</button>
+                          </>
+                        ) : (
+                          <button type="button" className="outline-btn small" disabled={busy === `repair-${h.id}` || !importCsvText} onClick={() => runRepairTeams(h, false)}>
+                            Repair merged teams
                           </button>
                         )}
                         <button type="button" className="outline-btn small" onClick={() => setImportOpenId(null)}>Close</button>

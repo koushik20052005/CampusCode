@@ -72,6 +72,8 @@ import {
 import {
   importHackathonParticipants,
   importHackathonParticipantsCsv,
+  setImportTempPasswords,
+  repairMergedTeams,
 } from "../controllers/participantImport.controller.js";
 
 /*
@@ -584,6 +586,23 @@ router.post(
   requireAuth,
   requireRole("ORGANIZER", "ADMIN"),
   importHackathonParticipantsCsv
+);
+
+/* Temp passwords: password = student's email, forced change
+   on first login. New import-batch accounts only. */
+router.post(
+  "/:id/import-participants/set-temp-passwords",
+  requireAuth,
+  requireRole("ORGANIZER", "ADMIN"),
+  setImportTempPasswords
+);
+
+/* Repair duplicate-name teams merged by chunked import. */
+router.post(
+  "/:id/import-participants/repair-teams",
+  requireAuth,
+  requireRole("ORGANIZER", "ADMIN"),
+  repairMergedTeams
 );
 
 /*

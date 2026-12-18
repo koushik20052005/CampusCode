@@ -242,7 +242,7 @@ app.use(
 /* Participant CSV import carries the whole CSV as JSON text
    (~360kb for 1,000 rows) — scoped larger limit for that route. */
 app.use(
-  /^\/api\/hackathons\/[^/]+\/import-participants\/csv$/,
+  /^\/api\/hackathons\/[^/]+\/import-participants\/(csv|repair-teams)$/,
   express.json({ limit: "8mb" })
 );
 

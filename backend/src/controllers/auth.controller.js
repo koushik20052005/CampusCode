@@ -441,6 +441,20 @@ export const login = async (req, res) => {
     // v6.13 — successful login clears the failure counter
     await resetAttempts(normalizedEmail);
 
+    // Imported students start with email-as-temp-password and
+    // must change it before using the dashboard. Column arrives
+    // with migration 042; tolerate its absence pre-migration.
+    let mustChangePassword = false;
+    try {
+      const flag = await pool.query(
+        `SELECT must_change_password FROM users WHERE id = $1`,
+        [user.id]
+      );
+      mustChangePassword = flag.rows[0]?.must_change_password === true;
+    } catch (flagError) {
+      if (flagError.code !== "42703") throw flagError;
+    }
+
     // v6.30 — ADMIN single session: a new login invalidates every
     // older admin token (the old device gets a session-ended 401).
     // Students/organizers are unaffected. This runs only after
@@ -461,6 +475,7 @@ export const login = async (req, res) => {
         email: user.email,
         role: user.role,
         is_active: user.is_active,
+        must_change_password: mustChangePassword,
       },
     });
 
