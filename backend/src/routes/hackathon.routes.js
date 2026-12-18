@@ -69,6 +69,10 @@ import {
   deleteHackathonSponsor,
 } from "../controllers/sponsor.controller.js";
 
+import {
+  importHackathonParticipants,
+} from "../controllers/participantImport.controller.js";
+
 /*
 |--------------------------------------------------------------------------
 | AUTH MIDDLEWARE
@@ -554,6 +558,22 @@ router.delete(
   requireAuth,
   requireRole("ORGANIZER", "ADMIN"),
   deleteHackathonSponsor
+);
+
+/*
+|--------------------------------------------------------------------------
+| PARTICIPANT IMPORT (Unstop CSV migration)
+|
+| POST /api/hackathons/:id/import-participants (organizer/admin)
+| Idempotent bulk import of users + teams + registrations.
+| Ownership checked in controller. dryRun:true = validate only.
+*/
+
+router.post(
+  "/:id/import-participants",
+  requireAuth,
+  requireRole("ORGANIZER", "ADMIN"),
+  importHackathonParticipants
 );
 
 /*
