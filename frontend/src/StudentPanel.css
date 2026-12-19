@@ -6100,3 +6100,9 @@ body.quiz-taking .student-mobile-topbar {
 .round-chip-status{background:#f1f8e4;color:#4c7a12;border-color:#d7e8bd}
 .round-chip-status.live{background:#a8e62e;color:#111;border-color:#a8e62e}
 @media(max-width:640px){.round-row{grid-template-columns:40px 1fr}.round-pipeline-meta{grid-column:2;justify-content:flex-start;max-width:none}}
+.round-pipeline-meta{flex-direction:column;align-items:flex-end;gap:8px}
+.round-countdown{text-align:right}
+.round-countdown strong{display:block;font:500 26px 'DM Mono',monospace;letter-spacing:.02em;color:#111;line-height:1.1}
+.round-countdown span{display:block;font:500 10px 'DM Mono',monospace;letter-spacing:.12em;color:#999;margin-top:3px}
+.round-chip-row{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+@media(max-width:640px){.round-pipeline-meta{align-items:flex-start}.round-countdown{text-align:left}.round-chip-row{justify-content:flex-start}}

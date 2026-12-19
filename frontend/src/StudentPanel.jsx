@@ -206,6 +206,36 @@ function roundDateRange(round) {
   if (round?.start_at) return `Starts ${fmt(round.start_at)}`;
   return null;
 }
+function RoundCountdown({ round, eventCompleted }) {
+  const start = round?.start_at ? new Date(round.start_at).getTime() : NaN;
+  const end = round?.end_at ? new Date(round.end_at).getTime() : NaN;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(t);
+  }, []);
+  if (!Number.isFinite(start) && !Number.isFinite(end)) return null;
+  let label, target;
+  if (eventCompleted || (Number.isFinite(end) && now >= end)) { label = "COMPLETED"; target = null; }
+  else if (Number.isFinite(start) && now < start) { label = "STARTS IN"; target = start; }
+  else { label = "ENDS IN"; target = end; }
+  let clock = "—";
+  if (target) {
+    const diff = Math.max(0, target - now);
+    const d = Math.floor(diff / 86400000);
+    const h = Math.floor((diff % 86400000) / 3600000);
+    const m = Math.floor((diff % 3600000) / 60000);
+    const pad = (n) => String(n).padStart(2, "0");
+    clock = d > 0 ? `${d}d ${pad(h)}h ${pad(m)}m` : `${pad(h)}h ${pad(m)}m`;
+  }
+  const range = roundDateRange(round);
+  return (
+    <div className="round-countdown">
+      <strong>{label === "COMPLETED" ? "DONE" : clock}</strong>
+      <span>{label}{range ? ` · ${range.toUpperCase()}` : ""}</span>
+    </div>
+  );
+}
 function roundSubmissionLabel(round) {
   const t = String(round?.submission_type || "").toLowerCase();
   if (t === "demo") return "GITHUB + DEMO";
@@ -1069,11 +1099,12 @@ function RegistrationDetail({ registration, onBack, bare, onGoToRounds, onGoToTe
                 <div className="round-number">{value(round.round_number, round.roundNumber, index + 1)}</div>
                 <div><strong>{value(round.name, round.title, `ROUND ${index + 1}`)}</strong><span>{eventCompleted ? "COMPLETED" : value(round.status, round.round_status)}</span></div>
                 <div className="round-pipeline-meta">
-                  {roundDateRange(round) && <span className="round-chip">{roundDateRange(round)}</span>}
-                  <span className="round-chip">{roundSubmissionLabel(round)}</span>
-                  <span className="round-chip round-chip-hype">+20 HYPE IF SELECTED</span>
-                  <span className={`round-chip round-chip-status ${String(round.status || "").toLowerCase()}`}>{eventCompleted ? "COMPLETED" : String(value(round.status, round.round_status, "SCHEDULED")).toUpperCase()}</span>
-                  {value(round.result, round.selection_status) !== "—" && <b>{value(round.result, round.selection_status)}</b>}
+                  <RoundCountdown round={round} eventCompleted={eventCompleted} />
+                  <div className="round-chip-row">
+                    <span className="round-chip">{roundSubmissionLabel(round)}</span>
+                    <span className="round-chip round-chip-hype">+20 HYPE IF SELECTED</span>
+                    {value(round.result, round.selection_status) !== "—" && <b>{value(round.result, round.selection_status)}</b>}
+                  </div>
                 </div>
               </div>
             )) : <EmptyState title="NO ROUND DATA" text="No round records were returned for this hackathon." />}
