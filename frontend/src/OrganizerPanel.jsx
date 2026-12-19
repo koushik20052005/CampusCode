@@ -849,7 +849,7 @@ function Hackathons({
     ["Namitha A","Megha Pagare","Mohammad Taha Shaikh","Manikanta Kandimalla","Soudamini Bushipaka","Gopireddy Purna Chandu Reddy","Shanmukha Mahesh Arasavilli","Karra Samanvitha","Kotagiri Rukwitha","Boppidi Manisha","Balamanikanta Tirunagaram"].join("\n")
   );
   const [importGeneratePasswords, setImportGeneratePasswords] = useState(true);
-  const [importTempPassword, setImportTempPassword] = useState(true);
+  const [importTempPassword, setImportTempPassword] = useState(false);
   const [confirmTempPasswords, setConfirmTempPasswords] = useState(false);
   const [repairSummary, setRepairSummary] = useState(null);
   const [confirmRepair, setConfirmRepair] = useState(false);
@@ -1070,6 +1070,195 @@ function Hackathons({
         } else {
           setImportMsg(err.message || "Import failed.");
         }
+      }
+    });
+  };
+
+  /* ---------- ZeptoMail participant mail ----------
+     Test mail first, dry-run counts, then send in capped
+     batches (95/day until Zoho review lifts the limit).
+     Credential mode reads the downloaded credentials sheet
+     in the browser and posts rows; passwords never stored. */
+  const [mailOpenId, setMailOpenId] = useState(null);
+  const [mailMsg, setMailMsg] = useState("");
+  const [mailTestTo, setMailTestTo] = useState("");
+  const [mailSubject, setMailSubject] = useState("OpenVerse '26 — Round 1 is live");
+  const [mailBody, setMailBody] = useState(
+    "Hi {{name}},\n\nRound 1 (Idea) of {{event}} is now live on CampusCode. Your team {{team}} can submit your idea on the portal.\n\nLog in: https://www.campuscode.co.in/login\nRound 1 closes 26 Dec, 11:59 PM IST.\n\nAll the best,\nTeam CampusCode"
+  );
+  const [mailAudience, setMailAudience] = useState("all");
+  const [mailMaxCount, setMailMaxCount] = useState(95);
+  const [mailOffset, setMailOffset] = useState(0);
+  const [mailSummary, setMailSummary] = useState(null);
+  const [confirmMailSend, setConfirmMailSend] = useState(false);
+  const [credRows, setCredRows] = useState([]);
+  const [credFileName, setCredFileName] = useState("");
+  const [credSummary, setCredSummary] = useState(null);
+  const [confirmCredSend, setConfirmCredSend] = useState(false);
+
+  const openMailEditor = (h) => {
+    setMailOpenId(h.id);
+    setMailMsg("");
+    setMailSummary(null);
+    setCredSummary(null);
+    setConfirmMailSend(false);
+    setConfirmCredSend(false);
+  };
+
+  const runMailTest = async (h) => {
+    await action(`mail-test-${h.id}`, async () => {
+      try {
+        setMailMsg("Sending test mail…");
+        const result = await apiFetch(`/hackathons/${h.id}/mail-test`, {
+          method: "POST",
+          body: JSON.stringify({ to: mailTestTo.trim() }),
+        });
+        setMailMsg(result.message || "Test mail sent.");
+      } catch (err) {
+        setMailMsg(err.message || "Test mail failed.");
+      }
+    });
+  };
+
+  const runMailParticipants = async (h, dryRun) => {
+    if (!dryRun && !confirmMailSend) {
+      setConfirmMailSend(true);
+      setMailMsg(`Click "Confirm send" to mail up to ${mailMaxCount} ${mailAudience} starting at offset ${mailOffset}. This sends real email via ZeptoMail.`);
+      return;
+    }
+    setConfirmMailSend(false);
+    await action(`mail-${h.id}`, async () => {
+      try {
+        setMailMsg(dryRun ? "Counting recipients…" : "Sending mails… do not close this tab.");
+        const result = await apiFetch(`/hackathons/${h.id}/mail-participants`, {
+          method: "POST",
+          body: JSON.stringify({
+            subject: mailSubject,
+            bodyTemplate: mailBody,
+            audience: mailAudience,
+            dryRun,
+            maxCount: Number(mailMaxCount) || 95,
+            offset: Number(mailOffset) || 0,
+          }),
+        });
+        setMailSummary(result.summary || null);
+        if (!dryRun && result.summary?.nextOffset !== undefined) {
+          setMailOffset(result.summary.nextOffset);
+        }
+        setMailMsg(dryRun
+          ? "Dry run complete — nothing sent. Review counts, then send."
+          : (result.message || "Mails sent."));
+      } catch (err) {
+        setMailMsg(err.message || "Participant mail failed.");
+      }
+    });
+  };
+
+  const parseCredentialsCsv = (text) => {
+    const records = [];
+    let record = "";
+    let inQuotes = false;
+    const src = String(text || "").replace(/^\uFEFF/, "");
+    for (let i = 0; i < src.length; i++) {
+      const ch = src[i];
+      record += ch;
+      if (ch === '"') {
+        if (inQuotes && src[i + 1] === '"') { record += src[++i]; }
+        else inQuotes = !inQuotes;
+      } else if (ch === "\n" && !inQuotes) {
+        if (record.trim()) records.push(record.trim());
+        record = "";
+      }
+    }
+    if (record.trim()) records.push(record.trim());
+    if (records.length < 2) return [];
+    const splitRow = (row) => {
+      const fields = [];
+      let field = "";
+      let quoted = false;
+      for (let i = 0; i < row.length; i++) {
+        const ch = row[i];
+        if (quoted) {
+          if (ch === '"') {
+            if (row[i + 1] === '"') { field += '"'; i++; }
+            else quoted = false;
+          } else field += ch;
+        } else if (ch === '"') quoted = true;
+        else if (ch === ",") { fields.push(field.trim()); field = ""; }
+        else field += ch;
+      }
+      fields.push(field.trim());
+      return fields;
+    };
+    const headers = splitRow(records[0]).map((x) => x.toLowerCase());
+    const col = (...names) => headers.findIndex((x) => names.includes(x));
+    const idx = {
+      name: col("name"),
+      ccId: col("cc id", "ccid", "campuscode id"),
+      email: col("email"),
+      password: col("password"),
+      team: col("team"),
+      role: col("role"),
+      account: col("account"),
+    };
+    return records.slice(1).map((row) => {
+      const f = splitRow(row);
+      const get = (i) => (i >= 0 ? f[i] || "" : "");
+      const password = get(idx.password);
+      return {
+        name: get(idx.name),
+        ccId: get(idx.ccId),
+        email: get(idx.email),
+        password: /existing/i.test(password) ? "" : password,
+        team: get(idx.team),
+        role: get(idx.role),
+        account: get(idx.account),
+      };
+    }).filter((r) => r.email.includes("@"));
+  };
+
+  const onCredFile = async (e) => {
+    const file = e.target.files?.[0];
+    setCredSummary(null);
+    setConfirmCredSend(false);
+    if (!file) { setCredFileName(""); setCredRows([]); return; }
+    const rows = parseCredentialsCsv(await file.text());
+    setCredFileName(file.name);
+    setCredRows(rows);
+    setMailMsg(rows.length
+      ? `Credentials sheet loaded: ${rows.length} rows. Run dry run to preview counts.`
+      : "Could not read rows from that file. Use the downloaded credentials sheet CSV.");
+  };
+
+  const runMailCredentials = async (h, dryRun) => {
+    if (!credRows.length) { setMailMsg("Choose the credentials sheet CSV first."); return; }
+    if (!dryRun && !confirmCredSend) {
+      setConfirmCredSend(true);
+      setMailMsg(`Click "Confirm credential send" to mail login details to up to ${mailMaxCount} students starting at offset ${mailOffset}. Existing accounts get the no-password variant.`);
+      return;
+    }
+    setConfirmCredSend(false);
+    await action(`mail-cred-${h.id}`, async () => {
+      try {
+        setMailMsg(dryRun ? "Counting credential rows…" : "Sending credential mails… do not close this tab.");
+        const result = await apiFetch(`/hackathons/${h.id}/mail-credentials`, {
+          method: "POST",
+          body: JSON.stringify({
+            rows: credRows,
+            dryRun,
+            maxCount: Number(mailMaxCount) || 95,
+            offset: Number(mailOffset) || 0,
+          }),
+        });
+        setCredSummary(result.summary || null);
+        if (!dryRun && result.summary?.nextOffset !== undefined) {
+          setMailOffset(result.summary.nextOffset);
+        }
+        setMailMsg(dryRun
+          ? "Dry run complete — nothing sent. Review counts, then send."
+          : (result.message || "Credential mails sent."));
+      } catch (err) {
+        setMailMsg(err.message || "Credential mail failed.");
       }
     });
   };
@@ -1362,6 +1551,10 @@ function Hackathons({
                       Import
                     </button>
 
+                    <button className="outline-btn small" onClick={() => openMailEditor(h)}>
+                      Mail
+                    </button>
+
                     {approval !== "PENDING" && approval !== "APPROVED" && publication !== "PUBLISHED" && (
                       <button className="green-btn small" disabled={busy === `approval-${h.id}`} onClick={() => action(`approval-${h.id}`, () => submitApproval(h.id))}>
                         {busy === `approval-${h.id}` ? <LoaderCircle size={13} className="spin"/> : <Send size={13}/>} Submit approval
@@ -1652,6 +1845,98 @@ function Hackathons({
                         )}
                         <button type="button" className="outline-btn small" onClick={() => setImportOpenId(null)}>Close</button>
                       </div>
+                    </div>
+                  )}
+                  {String(mailOpenId) === String(h.id) && (
+                    <div className="hack-banner-editor">
+                      <p className="hack-banner-note">Bulk mail via ZeptoMail (10,000 free credits). Send a test mail to yourself first and check Primary inbox. Daily cap is 100 until Zoho review lifts it — keep batch size at 95, then raise it. Offset moves automatically after each batch so nobody gets the same mail twice.</p>
+                      <label>TEST MAIL TO (YOUR EMAIL)</label>
+                      <input type="email" value={mailTestTo} onChange={(e) => setMailTestTo(e.target.value)} placeholder="mailmeaskoushik@gmail.com" />
+                      <div className="hack-banner-actions">
+                        <button type="button" className="outline-btn small" disabled={busy === `mail-test-${h.id}` || !mailTestTo.trim()} onClick={() => runMailTest(h)}>
+                          {busy === `mail-test-${h.id}` ? <LoaderCircle size={13} className="spin"/> : null} Send test mail
+                        </button>
+                      </div>
+                      <label>BATCH SIZE (MAX PER SEND) / OFFSET (SKIP FIRST N)</label>
+                      <div style={{ display: "flex", gap: 8 }}>
+                        <input type="number" min="1" max="2000" value={mailMaxCount} onChange={(e) => setMailMaxCount(e.target.value)} />
+                        <input type="number" min="0" value={mailOffset} onChange={(e) => setMailOffset(e.target.value)} />
+                      </div>
+                      <label>ANNOUNCEMENT SUBJECT</label>
+                      <input type="text" value={mailSubject} onChange={(e) => setMailSubject(e.target.value)} />
+                      <label>ANNOUNCEMENT BODY — {"{{name}} {{team}} {{ccId}} {{event}}"} AUTO-FILL</label>
+                      <textarea rows={8} value={mailBody} onChange={(e) => setMailBody(e.target.value)} />
+                      <label>AUDIENCE</label>
+                      <select value={mailAudience} onChange={(e) => setMailAudience(e.target.value)}>
+                        <option value="all">All participants</option>
+                        <option value="leaders">Team leaders only</option>
+                        <option value="members">Members only</option>
+                      </select>
+                      {mailSummary && (
+                        <div className="hack-tags">
+                          <span>{mailSummary.dryRun ? "Dry run" : "Sent"}</span>
+                          <span>Audience {mailSummary.audience}</span>
+                          <span>Total {mailSummary.total}</span>
+                          {mailSummary.willSend !== undefined && <span>Will send {mailSummary.willSend}</span>}
+                          {mailSummary.sent !== undefined && <span>Delivered {mailSummary.sent}</span>}
+                          {mailSummary.failed !== undefined && <span>Failed {mailSummary.failed}</span>}
+                          {mailSummary.remaining !== undefined && <span>Remaining {mailSummary.remaining}</span>}
+                          {mailSummary.configured === false && <span>ZeptoMail env vars missing</span>}
+                        </div>
+                      )}
+                      <div className="hack-banner-actions">
+                        <button type="button" className="outline-btn small" disabled={busy === `mail-${h.id}`} onClick={() => runMailParticipants(h, true)}>
+                          Dry run count
+                        </button>
+                        {confirmMailSend ? (
+                          <>
+                            <button type="button" className="primary-btn small" disabled={busy === `mail-${h.id}`} onClick={() => runMailParticipants(h, false)}>
+                              {busy === `mail-${h.id}` ? <LoaderCircle size={13} className="spin"/> : <Check size={13}/>} Confirm send
+                            </button>
+                            <button type="button" className="outline-btn small" onClick={() => { setConfirmMailSend(false); setMailMsg(""); }}>Cancel</button>
+                          </>
+                        ) : (
+                          <button type="button" className="primary-btn small" disabled={busy === `mail-${h.id}`} onClick={() => runMailParticipants(h, false)}>
+                            Send announcement
+                          </button>
+                        )}
+                      </div>
+                      <label>CREDENTIAL MAILS — UPLOAD DOWNLOADED CREDENTIALS SHEET CSV</label>
+                      <input type="file" accept=".csv,text/csv" onChange={onCredFile} />
+                      {credFileName && <p className="hack-banner-note">Selected: {credFileName} · {credRows.length} rows</p>}
+                      <p className="hack-banner-note">Each student gets their login email + generated password + CC ID + team. Existing accounts get a no-password variant. Passwords are read in your browser and never stored.</p>
+                      {credSummary && (
+                        <div className="hack-tags">
+                          <span>{credSummary.dryRun ? "Dry run" : "Sent"}</span>
+                          <span>Total {credSummary.total}</span>
+                          {credSummary.newAccounts !== undefined && <span>New {credSummary.newAccounts}</span>}
+                          {credSummary.existingAccounts !== undefined && <span>Existing {credSummary.existingAccounts}</span>}
+                          {credSummary.willSend !== undefined && <span>Will send {credSummary.willSend}</span>}
+                          {credSummary.sent !== undefined && <span>Delivered {credSummary.sent}</span>}
+                          {credSummary.failed !== undefined && <span>Failed {credSummary.failed}</span>}
+                          {credSummary.remaining !== undefined && <span>Remaining {credSummary.remaining}</span>}
+                          {credSummary.configured === false && <span>ZeptoMail env vars missing</span>}
+                        </div>
+                      )}
+                      <div className="hack-banner-actions">
+                        <button type="button" className="outline-btn small" disabled={busy === `mail-cred-${h.id}` || !credRows.length} onClick={() => runMailCredentials(h, true)}>
+                          Dry run count
+                        </button>
+                        {confirmCredSend ? (
+                          <>
+                            <button type="button" className="primary-btn small" disabled={busy === `mail-cred-${h.id}`} onClick={() => runMailCredentials(h, false)}>
+                              {busy === `mail-cred-${h.id}` ? <LoaderCircle size={13} className="spin"/> : <Check size={13}/>} Confirm credential send
+                            </button>
+                            <button type="button" className="outline-btn small" onClick={() => { setConfirmCredSend(false); setMailMsg(""); }}>Cancel</button>
+                          </>
+                        ) : (
+                          <button type="button" className="primary-btn small" disabled={busy === `mail-cred-${h.id}` || !credRows.length} onClick={() => runMailCredentials(h, false)}>
+                            Send credential mails
+                          </button>
+                        )}
+                        <button type="button" className="outline-btn small" onClick={() => setMailOpenId(null)}>Close</button>
+                      </div>
+                      {mailMsg && <p className="hack-banner-msg">{mailMsg}</p>}
                     </div>
                   )}
                 </div>

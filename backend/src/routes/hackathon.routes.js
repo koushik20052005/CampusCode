@@ -76,6 +76,12 @@ import {
   repairMergedTeams,
 } from "../controllers/participantImport.controller.js";
 
+import {
+  mailTest,
+  mailParticipants,
+  mailCredentials,
+} from "../controllers/participantMail.controller.js";
+
 /*
 |--------------------------------------------------------------------------
 | AUTH MIDDLEWARE
@@ -603,6 +609,27 @@ router.post(
   requireAuth,
   requireRole("ORGANIZER", "ADMIN"),
   repairMergedTeams
+);
+
+/* ZeptoMail bulk mail: test, participant announcement,
+   credential mails from uploaded sheet rows. */
+router.post(
+  "/:id/mail-test",
+  requireAuth,
+  requireRole("ORGANIZER", "ADMIN"),
+  mailTest
+);
+router.post(
+  "/:id/mail-participants",
+  requireAuth,
+  requireRole("ORGANIZER", "ADMIN"),
+  mailParticipants
+);
+router.post(
+  "/:id/mail-credentials",
+  requireAuth,
+  requireRole("ORGANIZER", "ADMIN"),
+  mailCredentials
 );
 
 /*
