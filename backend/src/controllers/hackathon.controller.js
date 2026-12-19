@@ -1,4 +1,5 @@
 import pool from "../config/db.js";
+import { awardHype } from "../services/hype.service.js";
 import { getPagination, buildPaginationMeta } from "../utils/pagination.js";
 
 export async function createHackathon(req, res) {
@@ -413,6 +414,8 @@ export async function joinHackathon(req, res) {
         [inviteCodeRow.id, req.user.id]
       );
     }
+
+    awardHype(req.user.id, 10, `Participation — ${hackathon.title}`, id, `participation:${id}:${req.user.id}`);
 
     return res.status(201).json({
       success: true,

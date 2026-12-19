@@ -1492,6 +1492,84 @@ function CertificatesPage({ hackathonId }) {
   );
 }
 
+
+/* CC HYPE — Slash Meter: the 3 logo slashes fill with score.
+   Slash 1 white to Builder (50), slash 2 purple to Pro (200),
+   slash 3 lime to Legend (500). */
+function HypeCard() {
+  const [hype, setHype] = useState(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    apiFetch("/users/me/hype")
+      .then((d) => setHype(d?.hype || null))
+      .catch(() => {});
+  }, []);
+  if (!hype) return null;
+  const score = hype.score || 0;
+  const fill = (from, to) => Math.max(0, Math.min(100, ((score - from) / (to - from)) * 100));
+  const pct = hype.next_level_at ? Math.min(100, (score / hype.next_level_at) * 100) : 100;
+  return (
+    <>
+      <div className="slash-card">
+        <div className="sc-label">CC HYPE</div>
+        <div className="sc-score">{score}</div>
+        <div className="sc-brand">CampusCode</div>
+        <div className="sc-slashes">
+          <div className="sc-slash sc-s1"><i style={{ height: `${fill(0, 50)}%` }} /></div>
+          <div className="sc-slash sc-s2"><i style={{ height: `${fill(50, 200)}%` }} /></div>
+          <div className="sc-slash sc-s3"><i style={{ height: `${fill(200, 500)}%` }} /></div>
+        </div>
+        <div className="sc-bottom">
+          <span className="sc-pill"><i />{hype.level}</span>
+          <button className="sc-btn" onClick={() => setOpen(true)}>VIEW DETAILS &#8599;</button>
+        </div>
+      </div>
+      {open && (
+        <div className="hype-overlay" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
+          <div className="hype-modal">
+            <div className="top">
+              <div>
+                <div style={{ fontFamily: "'DM Mono',monospace", fontSize: 11, letterSpacing: 3, color: "#888" }}>CC HYPE · DETAILS</div>
+                <div className="hype-mscore" style={{ marginTop: 10 }}>{score}</div>
+                <span className="hype-level">{hype.level}</span>
+              </div>
+              <button className="hype-close" onClick={() => setOpen(false)}>✕</button>
+            </div>
+            <div className="hype-bar"><i style={{ width: `${pct}%` }} /></div>
+            <div style={{ color: "#777", fontSize: 13 }}>
+              {hype.next_level
+                ? `${score} / ${hype.next_level_at} hype to ${hype.next_level}`
+                : "Top level reached"} · Rookie 0+ · Builder 50+ · Pro 200+ · Legend 500+
+            </div>
+            <div className="hype-tx">
+              <h4>TRANSACTIONS</h4>
+              {(hype.transactions || []).length === 0 && (
+                <p style={{ color: "#999", fontSize: 14 }}>No hype yet — join a hackathon to earn your first points.</p>
+              )}
+              {(hype.transactions || []).map((t) => (
+                <div className="hype-trow" key={t.id}>
+                  <div className="dot">+</div>
+                  <div className="why">
+                    <b>{t.reason}</b>
+                    <span>{new Date(t.created_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase()}</span>
+                  </div>
+                  <div>
+                    <div className="pts">+{t.points}</div>
+                    <div className="run">{t.running_total}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p style={{ color: "#999", fontSize: 13, marginTop: 18 }}>
+              Hype is your public CampusCode reputation — visible on your profile and Digital ID.
+            </p>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 function ProfilePage({ navigate }) {
   const [profile, setProfile] = useState(null);
   const [form, setForm] = useState({ name: "", bio: "", skills: "", college_name: "" });
@@ -1650,6 +1728,7 @@ function ProfilePage({ navigate }) {
             <div className="student-stat-card"><span>EVENTS JOINED</span><strong>{value(stats?.registered ?? stats?.registered_count, 0)}</strong><small>FROM BACKEND</small></div>
             <div className="student-stat-card"><span>CERTIFICATES</span><strong>{value(stats?.certificates ?? stats?.certificate_count, 0)}</strong><small>FROM BACKEND</small></div>
           </div>
+          <HypeCard />
           <div className="profile-edit-actions">
             <button className="student-primary-btn" onClick={() => { setEditing(true); setMessage(""); }}>
               EDIT PROFILE ↗

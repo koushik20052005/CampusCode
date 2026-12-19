@@ -6,6 +6,8 @@ import {
   updateMyProfile,
   getAllUsers,
   changeMyPassword,
+  getMyHype,
+  awardHypeManual,
 } from "../controllers/user.controller.js";
 
 import {
@@ -62,5 +64,8 @@ router.get(
   requireRole("ADMIN"),
   getAllUsers
 );
+
+router.get("/me/hype", requireAuth, getMyHype);
+router.post("/hype/award", requireAuth, requireRole("ORGANIZER", "ADMIN"), awardHypeManual);
 
 export default router;

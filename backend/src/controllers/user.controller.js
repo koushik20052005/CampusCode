@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import pool from "../config/db.js";
+import { getHype, awardHype } from "../services/hype.service.js";
 import { checkPasswordStrength } from "../utils/password.util.js";
 
 /* =========================================================
@@ -319,5 +320,33 @@ export async function getAllUsers(req, res) {
       success: false,
       message: "Failed to fetch users",
     });
+  }
+}
+/* CC HYPE — my score + transactions */
+
+export async function getMyHype(req, res) {
+  try {
+    const hype = await getHype(req.user.id);
+    return res.json({ success: true, hype });
+  } catch (e) {
+    if (e.code === "42P01") {
+      return res.json({ success: true, hype: { score: 0, level: "ROOKIE", next_level: "BUILDER", next_level_at: 50, transactions: [] } });
+    }
+    return res.status(500).json({ success: false, message: "Failed to load hype" });
+  }
+}
+
+/* Organizer/admin manual award (quiz win, round selected,
+   leaderboard places) — dedupeKey keeps it idempotent. */
+export async function awardHypeManual(req, res) {
+  try {
+    const { userId, points, reason, eventId, dedupeKey } = req.body || {};
+    if (!userId || !Number.isFinite(Number(points)) || !reason) {
+      return res.status(400).json({ success: false, message: "userId, points and reason are required" });
+    }
+    const awarded = await awardHype(userId, Number(points), String(reason).slice(0, 200), eventId || null, dedupeKey || null);
+    return res.json({ success: true, awarded });
+  } catch (e) {
+    return res.status(500).json({ success: false, message: "Failed to award hype" });
   }
 }

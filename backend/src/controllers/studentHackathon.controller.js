@@ -1,4 +1,5 @@
 import pool from "../config/db.js";
+import { awardHype } from "../services/hype.service.js";
 
 /* =========================================================
    STUDENT HACKATHON CONTROLLER
@@ -266,6 +267,8 @@ export async function registerForHackathon(req, res) {
       );
 
     await client.query("COMMIT");
+
+    awardHype(studentId, 10, `Participation — ${hackathon.title}`, hackathonId, `participation:${hackathonId}:${studentId}`);
 
     return res.status(201).json({
       success: true,

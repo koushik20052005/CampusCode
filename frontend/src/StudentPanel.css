@@ -6057,3 +6057,39 @@ body.quiz-taking .student-mobile-topbar {
 .event-card-a .event-card-team .event-card-team-status b{color:#5a8a12}
 .event-card-a .event-card-team small{color:#999}
 .event-card-media .event-card-pill.dark{border:1px solid rgba(255,255,255,.4)}
+
+/* CC HYPE — Slash Meter card (logo slashes are the meter) */
+.slash-card{position:relative;background:#090909;border-radius:21px;min-height:210px;overflow:hidden;color:#fff;margin:18px 0;
+ background-image:radial-gradient(420px 210px at 82% 110%,rgba(117,102,255,.35),transparent 60%),radial-gradient(350px 182px at 95% -10%,rgba(139,207,25,.22),transparent 60%)}
+.slash-card:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:31px 31px}
+.sc-label{position:absolute;top:24px;left:28px;font-family:'DM Mono',monospace;letter-spacing:4px;font-size:10px;color:#cfcfcf;z-index:3}
+.sc-score{position:absolute;left:27px;top:50px;font-size:105px;font-weight:900;letter-spacing:-4px;line-height:1;z-index:3;font-family:Inter,system-ui,sans-serif}
+.sc-brand{position:absolute;left:41%;top:47%;transform:translate(-50%,-50%);font-size:17px;font-weight:600;letter-spacing:5px;color:#a8e62e;white-space:nowrap;z-index:3}
+.sc-bottom{position:absolute;left:28px;right:25px;bottom:24px;display:flex;align-items:center;justify-content:space-between;z-index:4}
+.sc-pill{display:inline-flex;align-items:center;gap:6px;height:31px;padding:0 15px;border-radius:999px;background:#a8e62e;color:#0a1400;font-family:'DM Mono',monospace;font-size:10px;font-weight:500;letter-spacing:2px;text-transform:uppercase;line-height:1}
+.sc-pill i{width:5px;height:5px;border-radius:50%;background:#0a1400;flex:none}
+.sc-btn{display:inline-flex;align-items:center;height:31px;padding:0 17px;border-radius:999px;background:#fff;color:#111;border:0;font-family:Inter,sans-serif;font-size:10px;font-weight:800;letter-spacing:1px;cursor:pointer;line-height:1}
+.sc-slashes{position:absolute;right:77px;top:-32px;display:flex;gap:24px;z-index:1}
+.sc-slash{width:43px;height:301px;border-radius:11px;transform:skewX(-17deg);background:rgba(255,255,255,.08);position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)}
+.sc-slash i{position:absolute;left:0;right:0;bottom:0;display:block}
+.sc-s1 i{background:linear-gradient(180deg,#fff,#d9d9d9)}
+.sc-s2 i{background:linear-gradient(180deg,#9a8cff,#7566ff);box-shadow:0 0 24px rgba(117,102,255,.9)}
+.sc-s3 i{background:#8bcf19;box-shadow:0 0 24px rgba(139,207,25,.9)}
+.hype-overlay{position:fixed;inset:0;background:rgba(10,12,8,.55);backdrop-filter:blur(4px);z-index:200;display:flex;align-items:center;justify-content:center;padding:18px}
+.hype-modal{background:#fff;border-radius:24px;max-width:560px;width:100%;max-height:88vh;overflow:auto;padding:30px;box-shadow:0 30px 80px rgba(0,0,0,.35);color:#141414}
+.hype-modal .top{display:flex;justify-content:space-between;align-items:flex-start}
+.hype-close{background:#f1f1ec;border:0;width:38px;height:38px;border-radius:50%;font-size:17px;cursor:pointer;font-weight:800}
+.hype-mscore{font-size:64px;font-weight:900;letter-spacing:-2px;line-height:1}
+.hype-level{display:inline-block;background:#111;color:#a8e62e;font-family:'DM Mono',monospace;font-size:11px;letter-spacing:2px;padding:6px 13px;border-radius:99px;margin-top:10px}
+.hype-bar{height:11px;background:#ecece5;border-radius:99px;margin:16px 0 8px;overflow:hidden}
+.hype-bar i{display:block;height:100%;background:linear-gradient(90deg,#7566ff,#a8e62e);border-radius:99px}
+.hype-tx{margin-top:22px}
+.hype-tx h4{font-family:'DM Mono',monospace;font-size:11px;letter-spacing:3px;color:#888;margin-bottom:8px}
+.hype-trow{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid #eee}
+.hype-trow .dot{width:40px;height:40px;border-radius:13px;background:#f3f9e2;color:#5c8a12;display:flex;align-items:center;justify-content:center;font-weight:900;flex:none}
+.hype-trow .why{flex:1}
+.hype-trow .why b{display:block;font-size:15px}
+.hype-trow .why span{font-size:12px;color:#999;font-family:'DM Mono',monospace}
+.hype-trow .pts{font-weight:900;color:#5c8a12;text-align:right}
+.hype-trow .run{font-size:12px;color:#aaa;font-family:'DM Mono',monospace;text-align:right;min-width:52px}
+@media(max-width:700px){.slash-card{min-height:182px;border-radius:15px}.sc-label{top:17px;left:17px;font-size:9px}.sc-score{left:15px;top:39px;font-size:67px}.sc-brand{left:17px;top:auto;bottom:62px;transform:none;font-size:11px;letter-spacing:4px}.sc-slashes{right:-21px;gap:13px}.sc-slash{width:28px;height:238px}.sc-bottom{left:17px;right:14px;bottom:17px}.sc-pill{height:30px;padding:0 12px;font-size:9px}.sc-btn{height:30px;padding:0 13px;font-size:9px}}
