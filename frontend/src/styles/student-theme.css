@@ -315,3 +315,8 @@
 .student-panel.dark .event-card-invite-input{
   background:#121212; border-color:rgba(255,255,255,.14); color:#f4f4ef;
 }
+
+/* CC Hype page — recent score card, dark theme */
+.student-panel.dark .student-content .hype-page-card{ background:#151515; border-color:rgba(255,255,255,.08); color:#f2f2f2; }
+.student-panel.dark .student-content .hype-page-card .hype-trow{ border-bottom-color:rgba(255,255,255,.07); }
+.student-panel.dark .student-content .hype-page-card .hype-bar{ background:rgba(255,255,255,.10); }

@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Trophy, Clock3, Users, FolderGit2, Send, Code2,
   Sparkles, Bell, IdCard, UserCircle, Bot, ExternalLink, Link as LinkIcon,
   LoaderCircle, CheckCircle2, Terminal, Award, Zap, Settings, FileText,
-  HelpCircle, BookOpen, ChevronRight, Sun, Moon, LogOut
+  HelpCircle, BookOpen, ChevronRight, Sun, Moon, LogOut, Flame
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import "./StudentPanel.css";
@@ -1165,6 +1165,7 @@ function AccountMenu({ navigate, onLogout }) {
     ["Terms and Conditions", <FileText size={18} strokeWidth={1.8} />, "Terms"],
     ["Help and Support", <HelpCircle size={18} strokeWidth={1.8} />, "Help & Support"],
     ["Guide", <BookOpen size={18} strokeWidth={1.8} />, "Student Guide"],
+    ["CC Hype Score", <Flame size={18} strokeWidth={1.8} />, "CC Hype"],
   ];
 
   return (
@@ -1495,46 +1496,59 @@ function CertificatesPage({ hackathonId }) {
 
 /* CC HYPE — Slash Meter: the 3 logo slashes fill with score.
    Slash 1 white to Builder (50), slash 2 purple to Pro (200),
-   slash 3 lime to Legend (500). */
-function HypeCard() {
-  const [hype, setHype] = useState(null);
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    apiFetch("/users/me/hype")
-      .then((d) => setHype(d?.hype || null))
-      .catch(() => {});
-  }, []);
-  if (!hype) return null;
+   slash 3 lime to Legend (500). Lives on its own Account page
+   (Dec 19: moved out of Profile into the Account menu). */
+function SlashMeterCard({ hype }) {
   const score = hype.score || 0;
   const fill = (from, to) => Math.max(0, Math.min(100, ((score - from) / (to - from)) * 100));
-  const pct = hype.next_level_at ? Math.min(100, (score / hype.next_level_at) * 100) : 100;
   return (
-    <>
-      <div className="slash-card">
-        <div className="sc-label">CC HYPE</div>
-        <div className="sc-score">{score}</div>
-        <div className="sc-brand">CampusCode</div>
-        <div className="sc-slashes">
-          <div className="sc-slash sc-s1"><i style={{ height: `${fill(0, 50)}%` }} /></div>
-          <div className="sc-slash sc-s2"><i style={{ height: `${fill(50, 200)}%` }} /></div>
-          <div className="sc-slash sc-s3"><i style={{ height: `${fill(200, 500)}%` }} /></div>
-        </div>
-        <div className="sc-bottom">
-          <span className="sc-pill"><i />{hype.level}</span>
-          <button className="sc-btn" onClick={() => setOpen(true)}>VIEW DETAILS &#8599;</button>
-        </div>
+    <div className="slash-card">
+      <div className="sc-label">CC HYPE</div>
+      <div className="sc-score">{score}</div>
+      <div className="sc-brand">CampusCode</div>
+      <div className="sc-slashes">
+        <div className="sc-slash sc-s1"><i style={{ height: `${fill(0, 50)}%` }} /></div>
+        <div className="sc-slash sc-s2"><i style={{ height: `${fill(50, 200)}%` }} /></div>
+        <div className="sc-slash sc-s3"><i style={{ height: `${fill(200, 500)}%` }} /></div>
       </div>
-      {open && (
-        <div className="hype-overlay" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
-          <div className="hype-modal">
-            <div className="top">
-              <div>
-                <div style={{ fontFamily: "'DM Mono',monospace", fontSize: 11, letterSpacing: 3, color: "#888" }}>CC HYPE · DETAILS</div>
-                <div className="hype-mscore" style={{ marginTop: 10 }}>{score}</div>
-                <span className="hype-level">{hype.level}</span>
-              </div>
-              <button className="hype-close" onClick={() => setOpen(false)}>✕</button>
-            </div>
+      <div className="sc-bottom">
+        <span className="sc-pill"><i />{hype.level}</span>
+        <button
+          className="sc-btn"
+          onClick={() => document.getElementById("hype-recent")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+        >
+          VIEW DETAILS &#8599;
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function HypePage() {
+  const [hype, setHype] = useState(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let alive = true;
+    apiFetch("/users/me/hype")
+      .then((d) => { if (alive) setHype(d?.hype || { score: 0, level: "ROOKIE", transactions: [] }); })
+      .catch((err) => { if (alive) setError(err.message || "Could not load your hype score."); });
+    return () => { alive = false; };
+  }, []);
+  const score = hype?.score || 0;
+  const pct = hype?.next_level_at ? Math.min(100, (score / hype.next_level_at) * 100) : 100;
+  return (
+    <section>
+      <PageHeading
+        eyebrow="ACCOUNT / CC HYPE"
+        title="CC HYPE SCORE."
+        text="Your public CampusCode reputation — earned across every hackathon you join, from FirstCommit to OpenVerse."
+      />
+      {error ? <p className="settings-msg error">{error}</p> : null}
+      {!hype && !error ? <p style={{ color: "#888", fontSize: 14 }}>Loading your hype…</p> : null}
+      {hype ? (
+        <>
+          <SlashMeterCard hype={hype} />
+          <div className="hype-page-card" id="hype-recent">
             <div className="hype-bar"><i style={{ width: `${pct}%` }} /></div>
             <div style={{ color: "#777", fontSize: 13 }}>
               {hype.next_level
@@ -1542,7 +1556,7 @@ function HypeCard() {
                 : "Top level reached"} · Rookie 0+ · Builder 50+ · Pro 200+ · Legend 500+
             </div>
             <div className="hype-tx">
-              <h4>TRANSACTIONS</h4>
+              <h4>RECENT SCORE</h4>
               {(hype.transactions || []).length === 0 && (
                 <p style={{ color: "#999", fontSize: 14 }}>No hype yet — join a hackathon to earn your first points.</p>
               )}
@@ -1561,12 +1575,12 @@ function HypeCard() {
               ))}
             </div>
             <p style={{ color: "#999", fontSize: 13, marginTop: 18 }}>
-              Hype is your public CampusCode reputation — visible on your profile and Digital ID.
+              Hype is your public CampusCode reputation — visible on your Digital ID.
             </p>
           </div>
-        </div>
-      )}
-    </>
+        </>
+      ) : null}
+    </section>
   );
 }
 
@@ -1728,7 +1742,6 @@ function ProfilePage({ navigate }) {
             <div className="student-stat-card"><span>EVENTS JOINED</span><strong>{value(stats?.registered ?? stats?.registered_count, 0)}</strong><small>FROM BACKEND</small></div>
             <div className="student-stat-card"><span>CERTIFICATES</span><strong>{value(stats?.certificates ?? stats?.certificate_count, 0)}</strong><small>FROM BACKEND</small></div>
           </div>
-          <HypeCard />
           <div className="profile-edit-actions">
             <button className="student-primary-btn" onClick={() => { setEditing(true); setMessage(""); }}>
               EDIT PROFILE ↗
@@ -5871,7 +5884,7 @@ function StudentPanel() {
   // Terms, Help & Support, Guide) is open; Digital QR highlights only
   // for the Digital Card view. (Replaces the dockDigitalId workaround
   // from HEAD 8188b517, same visible behaviour, simpler state.)
-  const ACCOUNT_VIEWS = ["Account", "Profile", "Certificates", "Settings", "Terms", "Help & Support", "Student Guide"];
+  const ACCOUNT_VIEWS = ["Account", "Profile", "Certificates", "Settings", "Terms", "Help & Support", "Student Guide", "CC Hype"];
   const dockNavigation = {
     ...dockNav,
     selected:
@@ -5910,6 +5923,7 @@ function StudentPanel() {
   if (activeNav === "Profile") content = <ProfilePage navigate={handleNav} />;
   if (activeNav === "Settings") content = <SettingsPage />;
   if (activeNav === "Terms") content = <TermsPage />;
+  if (activeNav === "CC Hype") content = <HypePage />;
 
   return (
     <div className={darkTheme ? "student-panel dark" : "student-panel"}>

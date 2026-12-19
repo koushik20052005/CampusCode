@@ -6083,6 +6083,7 @@ body.quiz-taking .student-mobile-topbar {
 .hype-level{display:inline-block;background:#111;color:#a8e62e;font-family:'DM Mono',monospace;font-size:11px;letter-spacing:2px;padding:6px 13px;border-radius:99px;margin-top:10px}
 .hype-bar{height:11px;background:#ecece5;border-radius:99px;margin:16px 0 8px;overflow:hidden}
 .hype-bar i{display:block;height:100%;background:linear-gradient(90deg,#7566ff,#a8e62e);border-radius:99px}
+.hype-page-card{background:#fff;border:1px solid #deded8;border-radius:21px;padding:26px 28px;margin:18px 0;color:#141414}
 .hype-tx{margin-top:22px}
 .hype-tx h4{font-family:'DM Mono',monospace;font-size:11px;letter-spacing:3px;color:#888;margin-bottom:8px}
 .hype-trow{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid #eee}
@@ -6092,4 +6093,4 @@ body.quiz-taking .student-mobile-topbar {
 .hype-trow .why span{font-size:12px;color:#999;font-family:'DM Mono',monospace}
 .hype-trow .pts{font-weight:900;color:#5c8a12;text-align:right}
 .hype-trow .run{font-size:12px;color:#aaa;font-family:'DM Mono',monospace;text-align:right;min-width:52px}
-@media(max-width:700px){.slash-card{min-height:182px;border-radius:15px}.sc-label{top:17px;left:17px;font-size:9px}.sc-score{left:15px;top:39px;font-size:67px}.sc-brand{left:17px;top:auto;bottom:62px;transform:none;font-size:11px;letter-spacing:4px}.sc-slashes{right:-21px;gap:13px}.sc-slash{width:28px;height:238px}.sc-bottom{left:17px;right:14px;bottom:17px}.sc-pill{height:30px;padding:0 12px;font-size:9px}.sc-btn{height:30px;padding:0 13px;font-size:9px}}
+@media(max-width:700px){.hype-page-card{padding:20px 18px;border-radius:15px}.slash-card{min-height:182px;border-radius:15px}.sc-label{top:17px;left:17px;font-size:9px}.sc-score{left:15px;top:39px;font-size:67px}.sc-brand{left:17px;top:auto;bottom:62px;transform:none;font-size:11px;letter-spacing:4px}.sc-slashes{right:-21px;gap:13px}.sc-slash{width:28px;height:238px}.sc-bottom{left:17px;right:14px;bottom:17px}.sc-pill{height:30px;padding:0 12px;font-size:9px}.sc-btn{height:30px;padding:0 13px;font-size:9px}}
