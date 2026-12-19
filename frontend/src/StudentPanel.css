@@ -6094,3 +6094,9 @@ body.quiz-taking .student-mobile-topbar {
 .hype-trow .pts{font-weight:900;color:#5c8a12;text-align:right}
 .hype-trow .run{font-size:12px;color:#aaa;font-family:'DM Mono',monospace;text-align:right;min-width:52px}
 @media(max-width:700px){.hype-page-card{padding:20px 18px;border-radius:15px}.slash-card{min-height:182px;border-radius:15px}.sc-label{top:17px;left:17px;font-size:9px}.sc-score{left:15px;top:39px;font-size:67px}.sc-brand{left:17px;top:auto;bottom:62px;transform:none;font-size:11px;letter-spacing:4px}.sc-slashes{right:-21px;gap:13px}.sc-slash{width:28px;height:238px}.sc-bottom{left:17px;right:14px;bottom:17px}.sc-pill{height:30px;padding:0 12px;font-size:9px}.sc-btn{height:30px;padding:0 13px;font-size:9px}}
+.round-pipeline-meta{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-items:center;max-width:340px}
+.round-chip{font:500 9px 'DM Mono',monospace;letter-spacing:.08em;padding:5px 9px;border:1px solid #deded8;border-radius:999px;color:#555;background:#fff;white-space:nowrap}
+.round-chip-hype{background:#111;color:#a8e62e;border-color:#111}
+.round-chip-status{background:#f1f8e4;color:#4c7a12;border-color:#d7e8bd}
+.round-chip-status.live{background:#a8e62e;color:#111;border-color:#a8e62e}
+@media(max-width:640px){.round-row{grid-template-columns:40px 1fr}.round-pipeline-meta{grid-column:2;justify-content:flex-start;max-width:none}}

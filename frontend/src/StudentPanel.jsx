@@ -198,20 +198,43 @@ function EventBanner({ web, mobile, title }) {
   );
 }
 
+
+function roundDateRange(round) {
+  const fmt = (d) => new Date(d).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" });
+  if (round?.start_at && round?.end_at) return `${fmt(round.start_at)} – ${fmt(round.end_at)}`;
+  if (round?.end_at) return `Ends ${fmt(round.end_at)}`;
+  if (round?.start_at) return `Starts ${fmt(round.start_at)}`;
+  return null;
+}
+function roundSubmissionLabel(round) {
+  const t = String(round?.submission_type || "").toLowerCase();
+  if (t === "demo") return "GITHUB + DEMO";
+  if (t === "pdf" || round?.pdf_required) return "PDF";
+  if (t === "idea" || t === "text") return "IDEA TEXT";
+  const title = String(round?.title || round?.name || "").toLowerCase();
+  if (title.includes("demo")) return "GITHUB + DEMO";
+  if (title.includes("ppt") || title.includes("prototype")) return "PDF";
+  if (title.includes("idea")) return "IDEA TEXT";
+  return "SUBMISSION";
+}
+
 /* v6.38 — big round countdown, in the student panel's own
    language: white panel card, DM Mono labels, Inter black
    numbers, lime submit button. Ticks every second; at zero it
    reads TIME UP. Only rendered when the organizer switched the
    event timer on. */
-function RoundTimer({ endAt }) {
-  const target = endAt ? new Date(endAt).getTime() : NaN;
+function RoundTimer({ endAt, startAt }) {
+  const startTarget = startAt ? new Date(startAt).getTime() : NaN;
+  const endTarget = endAt ? new Date(endAt).getTime() : NaN;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!Number.isFinite(target)) return undefined;
+    if (!Number.isFinite(endTarget) && !Number.isFinite(startTarget)) return undefined;
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
-  }, [endAt]);
-  if (!Number.isFinite(target)) return null;
+  }, [endAt, startAt]);
+  if (!Number.isFinite(endTarget) && !Number.isFinite(startTarget)) return null;
+  const notStarted = Number.isFinite(startTarget) && now < startTarget;
+  const target = notStarted ? startTarget : endTarget;
   const diff = Math.max(0, target - now);
   const totalSeconds = Math.floor(diff / 1000);
   const days = Math.floor(totalSeconds / 86400);
@@ -225,8 +248,8 @@ function RoundTimer({ endAt }) {
   return (
     <div className="student-panel-card" style={{ marginBottom: 16 }}>
       <div className="student-panel-title">
-        <span>TIME LEFT</span>
-        <span>{diff <= 0 ? "ROUND ENDED" : `ENDS ${new Date(target).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).toUpperCase()}`}</span>
+        <span>{notStarted ? "STARTS IN" : "TIME LEFT"}</span>
+        <span>{diff <= 0 ? "ROUND ENDED" : `${notStarted ? "STARTS" : "ENDS"} ${new Date(target).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).toUpperCase()}`}</span>
       </div>
       <div style={{ fontSize: 56, fontWeight: 900, letterSpacing: "-0.05em", lineHeight: 1, color: diff <= 0 ? "#991b1b" : "#111" }}>
         {diff <= 0 ? "TIME UP" : clock}
@@ -254,7 +277,7 @@ function RoundDetailCard({ round, showTimer }) {
         <span>{String(round.status || "SCHEDULED").toUpperCase()}</span>
       </div>
       <h3 style={{ fontSize: 26, letterSpacing: "-0.045em", margin: "0 0 12px" }}>{round.title || `Round ${n}`}</h3>
-      {showTimer && round.end_at && <RoundTimer endAt={round.end_at} />}
+      {showTimer && (round.end_at || round.start_at) && <RoundTimer endAt={round.end_at} startAt={round.start_at} />}
       <div style={{ marginBottom: 12 }}>
         <div style={{ fontFamily: "'DM Mono', monospace", fontSize: 10, letterSpacing: "0.15em", color: "#888", marginBottom: 6 }}>WHAT YOU NEED TO SUBMIT</div>
         <p style={{ margin: 0, lineHeight: 1.7, color: "#444" }}>{round.requirement || "No requirement set for this round yet — check back after the organizer publishes it."}</p>
@@ -1045,7 +1068,13 @@ function RegistrationDetail({ registration, onBack, bare, onGoToRounds, onGoToTe
               <div className="round-row" key={round.id || round.round_number || index} onClick={() => setSelectedRound(round)} style={{ cursor: "pointer" }} title="View round details">
                 <div className="round-number">{value(round.round_number, round.roundNumber, index + 1)}</div>
                 <div><strong>{value(round.name, round.title, `ROUND ${index + 1}`)}</strong><span>{eventCompleted ? "COMPLETED" : value(round.status, round.round_status)}</span></div>
-                <b>{value(round.result, round.selection_status)}</b>
+                <div className="round-pipeline-meta">
+                  {roundDateRange(round) && <span className="round-chip">{roundDateRange(round)}</span>}
+                  <span className="round-chip">{roundSubmissionLabel(round)}</span>
+                  <span className="round-chip round-chip-hype">+20 HYPE IF SELECTED</span>
+                  <span className={`round-chip round-chip-status ${String(round.status || "").toLowerCase()}`}>{eventCompleted ? "COMPLETED" : String(value(round.status, round.round_status, "SCHEDULED")).toUpperCase()}</span>
+                  {value(round.result, round.selection_status) !== "—" && <b>{value(round.result, round.selection_status)}</b>}
+                </div>
               </div>
             )) : <EmptyState title="NO ROUND DATA" text="No round records were returned for this hackathon." />}
           </div>
