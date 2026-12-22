@@ -219,6 +219,7 @@ app.use(
           clientUrl,
           "https://www.campuscode.co.in",
           "https://campuscode.co.in",
+          "https://partner.campuscode.co.in",
           "https://campus-code-ten.vercel.app",
           "http://localhost:5173",
           "http://localhost:3000",

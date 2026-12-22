@@ -438,6 +438,20 @@ function AdminPage() {
 
 function App() {
 
+  const isPartnerHost =
+    typeof window !== "undefined" &&
+    window.location.hostname === "partner.campuscode.co.in";
+
+  if (isPartnerHost) {
+    return (
+      <BrowserRouter>
+        <Routes>
+          <Route path="*" element={<PartnerPanel />} />
+        </Routes>
+      </BrowserRouter>
+    );
+  }
+
   return (
 
     <BrowserRouter>
