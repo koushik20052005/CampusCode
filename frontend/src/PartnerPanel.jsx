@@ -103,18 +103,32 @@ export default function PartnerPanel() {
 
   if (!partner) {
     return (
-      <div className="partner-wrap">
-        <form className="partner-card partner-login" onSubmit={onLogin}>
-          <PortalBrand />
-          <h1>Partner Login</h1><p className="partner-portal-tag">CampusCode Partner Portal</p>
-          <p className="partner-muted">For official partners only. Use the Partner ID or email given by the CampusCode organizer — this is not the student login.</p>
-          <label>Partner ID or Email<input value={login} onChange={(e) => setLogin(e.target.value)} placeholder="CC-PARTNER-XXXXXX or you@company.in" autoComplete="username" required /></label>
-          <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></label>
-          <label>2FA Code (Google Authenticator)<input value={totp} onChange={(e) => setTotp(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="6-digit code" inputMode="numeric" autoComplete="one-time-code" required /></label>
-          {error && <div className="partner-error">{error}</div>}
-          <button className="partner-btn" disabled={loading}>{loading ? "Signing in…" : "Sign in to Partner Panel"}</button>
-          <p className="partner-muted small">First time? Add the 2FA key shared by CampusCode in Google Authenticator, then enter the 6-digit code it shows.</p>
-        </form>
+      <div className="partner-wrap partner-login-wrap">
+        <div className="partner-login-shell anim-in">
+          <div className="partner-login-visual">
+            <img src="/arena-students.webp" alt="Students building at a CampusCode hackathon" />
+            <div className="partner-login-overlay">
+              <PortalBrand />
+              <div className="partner-login-quote">
+                <h2>One big step changes a student's future.</h2>
+                <p>Thank you for partnering with CampusCode — your assigned hackathon, students and impact, all in one portal.</p>
+                <span>BUILD. COMPETE. SHIP. — CAMPUSCODE</span>
+              </div>
+            </div>
+          </div>
+          <form className="partner-login-form" onSubmit={onLogin}>
+            <PortalBrand compact />
+            <h1>Partner Login</h1>
+            <p className="partner-muted">For official partners only. Use the Partner ID or email given by the CampusCode organizer — this is not the student login.</p>
+            <label>Partner ID or Email<input value={login} onChange={(e) => setLogin(e.target.value)} placeholder="CC-PARTNER-XXXXXX or you@company.in" autoComplete="username" required /></label>
+            <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></label>
+            <label>2FA Code (Google Authenticator)<input value={totp} onChange={(e) => setTotp(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="6-digit code" inputMode="numeric" autoComplete="one-time-code" required /></label>
+            {error && <div className="partner-error">{error}</div>}
+            <button className="partner-btn partner-login-btn" disabled={loading}>{loading ? "Signing in…" : "Sign in to Partner Portal →"}</button>
+            <p className="partner-muted small">First time? Add the 2FA key shared by CampusCode in Google Authenticator, then enter the 6-digit code it shows.</p>
+          </form>
+        </div>
+        <footer className="partner-foot"><SlashLogo size={20} /> CampusCode Partner Portal · Build. Compete. Ship.</footer>
       </div>
     );
   }

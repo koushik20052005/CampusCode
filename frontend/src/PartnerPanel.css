@@ -121,3 +121,29 @@
 .partner-foot{display:flex;gap:8px;align-items:center;justify-content:center}
 .topbar-section{color:#aaa!important}
 @media(max-width:860px){.partner-card{padding:18px}.prize-grid,.profile-grid,.mou-steps,.round-grid{grid-template-columns:1fr}.partner-topbar b{font-size:14px}}
+
+/* Partner login split card */
+.partner-login-wrap{justify-content:center;background:radial-gradient(900px 500px at 15% 0%,rgba(168,230,46,.18),transparent),radial-gradient(800px 500px at 90% 100%,rgba(117,102,255,.16),transparent),#f8f8f5}
+.partner-login-shell{display:grid;grid-template-columns:1.05fr 1fr;width:min(1020px,100%);background:#fff;border:1px solid #deded8;border-radius:24px;overflow:hidden;box-shadow:0 30px 70px rgba(0,0,0,.14)}
+.partner-login-visual{position:relative;min-height:560px;background:#090909}
+.partner-login-visual>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.85}
+.partner-login-overlay{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:28px;background:linear-gradient(180deg,rgba(9,9,9,.72),rgba(9,9,9,.08) 42%,rgba(9,9,9,.88));color:#fff}
+.partner-login-quote h2{margin:0 0 10px;font-size:34px;line-height:1.12;letter-spacing:-.02em;max-width:420px}
+.partner-login-quote p{margin:0 0 14px;color:#e8e8e0;line-height:1.55;max-width:420px}
+.partner-login-quote span{color:#a8e62e;font-family:"DM Mono",monospace;font-size:11px;letter-spacing:.16em}
+.partner-login-form{display:flex;flex-direction:column;gap:14px;padding:36px 34px;justify-content:center}
+.partner-login-form .portal-brand .cc-slashes .s1{background:#111}
+.partner-login-form h1{margin:6px 0 0;font-size:30px;letter-spacing:-.02em}
+.partner-login-form label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}
+.partner-login-form input{padding:13px;border:1px solid #deded8;border-radius:10px;font-size:15px;background:#fbfbf8}
+.partner-login-form input:focus{outline:2px solid rgba(168,230,46,.55);border-color:#a8e62e;background:#fff}
+.partner-login-btn{padding:14px;font-size:16px;transition:transform .15s,box-shadow .15s}
+.partner-login-btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 10px 24px rgba(130,185,26,.35)}
+@media(max-width:860px){
+  .partner-login-shell{grid-template-columns:1fr}
+  .partner-login-visual{min-height:240px}
+  .partner-login-quote h2{font-size:24px}
+  .partner-login-quote p{display:none}
+  .partner-login-form{padding:26px 22px}
+}
+.partner-login-overlay .cc-slashes .s1{background:#fff}
