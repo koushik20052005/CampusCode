@@ -17,6 +17,7 @@ import Initializing from "./Initializing";
 import StudentPanel from "./StudentPanel";
 import OrganizerPanel from "./OrganizerPanel";
 import AdminPanel from "./AdminPanel";
+import PartnerPanel from "./PartnerPanel";
 import PublicDigitalCard from "./pages/PublicDigitalCard";
 import PublicVerify from "./pages/PublicVerify";
 import { apiFetch } from "./api";
@@ -597,6 +598,9 @@ function App() {
           }
         />
 
+
+        <Route path="/partner/login" element={<PartnerPanel />} />
+        <Route path="/partner" element={<PartnerPanel />} />
 
         {/* ===================================================
             FALLBACK
