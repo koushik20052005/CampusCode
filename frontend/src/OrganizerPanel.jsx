@@ -30,6 +30,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import "./OrganizerPanel.css";
 import { useLiveNotifications, NotificationToasts } from "./notifications";
 import CampusCodeLoader from "./components/ui/CampusCodeLoader";
@@ -5917,7 +5918,9 @@ function PartnersSponsors({ hackathons }) {
   const empty = { name:"", category:"IDE", logo_url:"", website_url:"", contact_name:"", contact_email:"", assigned_event_id:"", prizes:"", contribution:"" };
   const [partners,setPartners]=useState([]); const [sponsors,setSponsors]=useState([]); const [events,setEvents]=useState([]);
   const [form,setForm]=useState(empty); const [editing,setEditing]=useState(null);
-  const [msg,setMsg]=useState(""); const [err,setErr]=useState(""); const [creds,setCreds]=useState(null); const [loading,setLoading]=useState(true);
+  const [msg,setMsg]=useState(""); const [err,setErr]=useState(""); const [creds,setCreds]=useState(null); const [loading,setLoading]=useState(true); const [copied,setCopied]=useState("");
+  const copyVal=async(label,value)=>{try{await navigator.clipboard.writeText(value||"");setCopied(label);setTimeout(()=>setCopied(""),2000);}catch{setErr("Copy failed — select the text and copy manually.");}};
+  const CredRow=({label,value})=>(<p className="partner-cred-row"><span>{label}: <code>{value}</code></span><button type="button" className="outline-btn partner-copy-btn" onClick={()=>copyVal(label,value)}>{copied===label?"Copied ✓":`Copy ${label}`}</button></p>);
   const load=async()=>{setLoading(true);try{const d=await apiFetch("/partners");setPartners(d.partners||[]);setSponsors(d.sponsors||[]);setEvents(d.events?.length?d.events:hackathons);}catch(e){setErr(e.message);}finally{setLoading(false);}};
   useEffect(()=>{load();},[]);
   const submit=async(e)=>{e.preventDefault();setErr("");setMsg("");const body={...form,assigned_event_id:form.assigned_event_id||null,prizes:form.prizes.split("\n").map(x=>x.trim()).filter(Boolean)};
@@ -5931,9 +5934,17 @@ function PartnersSponsors({ hackathons }) {
     <Panel eyebrow="Partners / Sponsors" title="Partners & Sponsors" description="Add partners/sponsors, prizes list, assigned event only access, and create partner ID + password + 2FA key from backend.">
       {err&&<AlertBox type="error" message={err} onClose={()=>setErr("")}/>} {msg&&<AlertBox type="success" message={msg} onClose={()=>setMsg("")}/>}
       {creds&&<div className="partner-creds"><b>{creds.partner} login — save now, shown only once</b>
-        <p>Partner ID: <code>{creds.partnerLoginId}</code></p><p>Email: <code>{creds.email}</code></p>
-        <p>Password: <code>{creds.password}</code></p><p>2FA key: <code>{creds.totpSecret}</code></p>
-        <p className="partner-note">Add 2FA key in Google Authenticator (or open otpauth link on phone): <code>{creds.otpauthUrl}</code></p>
+        <CredRow label="Partner ID" value={creds.partnerLoginId}/><CredRow label="Email" value={creds.email}/>
+        <CredRow label="Password" value={creds.password}/><CredRow label="2FA key" value={creds.totpSecret}/>
+        <div className="partner-qr-wrap">
+          {creds.otpauthUrl&&<QRCodeSVG value={creds.otpauthUrl} size={200} level="M" bgColor="#ffffff" fgColor="#0a0a0a" />}
+          <div>
+            <b>Scan with Google Authenticator</b>
+            <p className="partner-note">Partner opens Google Authenticator → + → Scan a QR code → scans this. No link copying needed — copied otpauth links often break in chat apps and show “invalid link”.</p>
+            <p className="partner-note">No camera? Authenticator → + → Enter a setup key → paste the 2FA key above (Copy 2FA key button).</p>
+            <CredRow label="otpauth link" value={creds.otpauthUrl}/>
+          </div>
+        </div>
         <button className="outline-btn" onClick={()=>setCreds(null)}>Done, saved</button></div>}
       <form className="org-form partner-form" onSubmit={submit}>
         {F("name","Partner / Sponsor name","e.g. NexusCode")}
