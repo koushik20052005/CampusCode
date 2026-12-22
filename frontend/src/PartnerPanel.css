@@ -1,24 +1,66 @@
-.partner-wrap{min-height:100vh;background:#f8f8f5;padding:32px 16px;font-family:Inter,system-ui,sans-serif;color:#111;display:flex;flex-direction:column;align-items:center;gap:18px}
-.partner-wrap.wide{align-items:stretch;max-width:1100px;margin:0 auto}
-.partner-card{background:#fff;border:1px solid #deded8;border-radius:16px;padding:24px;width:100%}
+
+.partner-wrap{min-height:100dvh;background:#f8f8f5;padding:32px 16px;font-family:Inter,system-ui,sans-serif;color:#111;display:flex;flex-direction:column;align-items:center;gap:18px;overflow-y:auto}
+.partner-card{background:#fff;border:1px solid #deded8;border-radius:16px;padding:24px;width:100%;flex:none}
 .partner-login{max-width:440px;margin-top:6vh;display:flex;flex-direction:column;gap:14px}
 .partner-brand{font-family:"DM Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:#82b91a;font-size:12px}
 .partner-brand.light{color:#a8e62e}
 .partner-login h1,.partner-hero h1{margin:0;font-size:28px}
-.partner-muted{color:#666;margin:0}.partner-muted.small{font-size:12px}
+.partner-muted{color:#666}.partner-muted.small{font-size:12px}
 .partner-login label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}
 .partner-login input,.partner-search{padding:12px;border:1px solid #deded8;border-radius:10px;font-size:15px}
-.partner-btn{background:#a8e62e;color:#111;border:0;border-radius:10px;padding:13px 18px;font-weight:800;cursor:pointer}
-.partner-btn.ghost{background:transparent;color:#fff;border:1px solid #555}
+.partner-btn{background:#a8e62e;color:#111;border:0;border-radius:10px;padding:12px 18px;font-weight:800;cursor:pointer}
+.partner-btn:disabled{opacity:.45;cursor:default}
+.partner-btn.light{background:#f1f7e3}
 .partner-error{background:#fff1f1;border:1px solid #f3b8b8;color:#9b1c1c;padding:12px;border-radius:10px;font-size:14px}
-.partner-hero{background:#090909;color:#fff;border-radius:18px;padding:26px;display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+
+/* Dashboard shell: fixed sidebar + independently scrolling main */
+.partner-shell{display:flex;height:100dvh;overflow:hidden;background:#f8f8f5;font-family:Inter,system-ui,sans-serif;color:#111}
+.partner-sidebar{width:264px;flex:none;background:#090909;color:#fff;display:flex;flex-direction:column;gap:18px;padding:22px 16px;overflow-y:auto;z-index:40}
+.partner-side-brand{display:flex;gap:12px;align-items:center}
+.partner-side-brand b{display:block;font-size:18px}
+.partner-side-brand span{color:#a8e62e;font-size:12px;font-family:"DM Mono",monospace;text-transform:uppercase;letter-spacing:.1em}
+.partner-logo{width:72px;height:72px;object-fit:contain;background:#fff;border-radius:14px;padding:6px;flex:none}
+.partner-logo.small{width:48px;height:48px;border-radius:10px}
+.partner-assigned-box{border:1px solid #2c2c2c;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:3px}
+.partner-assigned-box span{color:#999;font-size:11px;font-family:"DM Mono",monospace;text-transform:uppercase;letter-spacing:.1em}
+.partner-assigned-box b{color:#a8e62e}
+.partner-assigned-box small{color:#aaa}
+.partner-nav{display:flex;flex-direction:column;gap:4px}
+.partner-nav button{display:flex;gap:10px;align-items:center;background:transparent;border:0;color:#ddd;text-align:left;padding:11px 12px;border-radius:10px;font-size:15px;cursor:pointer}
+.partner-nav button i{font-style:normal;color:#a8e62e;width:18px;text-align:center}
+.partner-nav button:hover{background:#1a1a1a}
+.partner-nav button.active{background:#a8e62e;color:#111;font-weight:800}
+.partner-nav button.active i{color:#111}
+.partner-nav-logout{margin-top:auto;background:transparent;border:1px solid #444;color:#fff;border-radius:10px;padding:11px;cursor:pointer;text-align:left}
+.partner-main{flex:1;min-width:0;height:100dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:24px;display:flex;flex-direction:column;gap:18px}
+.partner-topbar{display:none}
+.partner-hero{background:#090909;color:#fff;border-radius:18px;padding:26px;display:flex;gap:20px;align-items:center;flex-wrap:wrap;flex:none}
 .partner-hero>div{flex:1;min-width:240px}
-.partner-logo{width:72px;height:72px;object-fit:contain;background:#fff;border-radius:14px;padding:6px}
 .partner-assigned{color:#a8e62e}
+.partner-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;flex:none}
+.partner-stat{background:#fff;border:1px solid #deded8;border-radius:16px;padding:20px}
+.partner-stat b{display:block;font-size:34px}
+.partner-stat span{color:#666;font-size:13px}
 .partner-prizes li{margin:8px 0}
+.partner-quote{color:#82b91a;font-weight:700}
 .partner-row{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:center}
 .partner-search{min-width:280px}
 .partner-table-wrap{overflow-x:auto}
 .partner-table{width:100%;border-collapse:collapse;font-size:14px}
-.partner-table th,.partner-table td{text-align:left;padding:10px;border-bottom:1px solid #eee}
+.partner-table th,.partner-table td{text-align:left;padding:10px;border-bottom:1px solid #eee;white-space:nowrap}
 .partner-table code{background:#f1f7e3;padding:2px 6px;border-radius:6px}
+.partner-pager{display:flex;gap:14px;align-items:center;justify-content:center;padding-top:16px;flex-wrap:wrap;color:#555;font-size:14px}
+.partner-foot{color:#999;text-align:center;font-size:13px;padding:8px}
+.partner-scrim{display:none}
+
+@media (max-width:860px){
+  .partner-sidebar{position:fixed;inset:0 auto 0 0;transform:translateX(-105%);transition:transform .25s}
+  .partner-sidebar.open{transform:none;box-shadow:0 0 60px rgba(0,0,0,.4)}
+  .partner-scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30}
+  .partner-main{padding:14px}
+  .partner-topbar{display:flex;gap:12px;align-items:center;background:#090909;color:#fff;border-radius:12px;padding:10px 14px;flex:none;position:sticky;top:0;z-index:20}
+  .partner-topbar span{margin-left:auto;color:#a8e62e;font-size:13px}
+  .partner-burger{background:transparent;border:1px solid #444;color:#fff;border-radius:8px;padding:6px 11px;font-size:17px;cursor:pointer}
+  .partner-hero h1{font-size:22px}
+  .partner-search{min-width:0;width:100%}
+}
