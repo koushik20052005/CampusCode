@@ -139,6 +139,7 @@ const NAV = [
   ["rounds", "Rounds & Schedule", Clock3],
   ["invite-codes", "Invite Codes", Code2],
   ["participants", "Participants", Users],
+  ["partners", "Partners / Sponsors", Award],
   ["teams", "Teams", Users],
   ["submissions", "Submissions", Send],
   ["rulebot", "RuleBot", Sparkles],
@@ -465,6 +466,7 @@ function OrganizerPanel({
 
               {section === "notifications" && <Notifications />}
 
+              {section === "partners" && <PartnersSponsors hackathons={hackathons} />}
               {section === "profile" && <Profile user={user} />}
             </>
           )}
@@ -5908,6 +5910,59 @@ function Workspace({ hackathon, onBack, onNavigate }) {
       </div>
     </Panel>
   );
+}
+
+function PartnersSponsors({ hackathons }) {
+  const CATS = ["IDE","Official","Track","Media","Supportive","Prize","Community"];
+  const empty = { name:"", category:"IDE", logo_url:"", website_url:"", contact_name:"", contact_email:"", assigned_event_id:"", prizes:"", contribution:"" };
+  const [partners,setPartners]=useState([]); const [sponsors,setSponsors]=useState([]); const [events,setEvents]=useState([]);
+  const [form,setForm]=useState(empty); const [editing,setEditing]=useState(null);
+  const [msg,setMsg]=useState(""); const [err,setErr]=useState(""); const [creds,setCreds]=useState(null); const [loading,setLoading]=useState(true);
+  const load=async()=>{setLoading(true);try{const d=await apiFetch("/partners");setPartners(d.partners||[]);setSponsors(d.sponsors||[]);setEvents(d.events?.length?d.events:hackathons);}catch(e){setErr(e.message);}finally{setLoading(false);}};
+  useEffect(()=>{load();},[]);
+  const submit=async(e)=>{e.preventDefault();setErr("");setMsg("");const body={...form,assigned_event_id:form.assigned_event_id||null,prizes:form.prizes.split("\n").map(x=>x.trim()).filter(Boolean)};
+    try{if(editing){await apiFetch(`/partners/${editing}`,{method:"PUT",body:JSON.stringify(body)});setMsg("Partner updated.");}else{await apiFetch("/partners",{method:"POST",body:JSON.stringify(body)});setMsg("Partner added — created from backend.");}setForm(empty);setEditing(null);await load();}catch(ex){setErr(ex.message);}};
+  const edit=(p)=>{setEditing(p.id);setForm({name:p.name||"",category:p.category||"Supportive",logo_url:p.logo_url||"",website_url:p.website_url||"",contact_name:p.contact_name||"",contact_email:p.contact_email||"",assigned_event_id:p.assigned_event_id||"",prizes:(p.prizes||[]).join("\n"),contribution:p.contribution||""});window.scrollTo({top:0,behavior:"smooth"});};
+  const remove=async(p)=>{if(!window.confirm(`Remove ${p.name}?`))return;try{await apiFetch(`/partners/${p.id}`,{method:"DELETE"});await load();}catch(e){setErr(e.message);}};
+  const createAccount=async(p)=>{setErr("");setCreds(null);try{const d=await apiFetch(`/partners/${p.id}/accounts`,{method:"POST",body:JSON.stringify({name:p.contact_name||p.name,email:p.contact_email||""})});setCreds({...d.credentials,partner:p.name});await load();}catch(e){setErr(e.message+" — add contact email first, then create ID/pass.");}};
+  const resetAccount=async(p,a)=>{try{const d=await apiFetch(`/partners/${p.id}/accounts/${a.id}/reset`,{method:"POST",body:"{}"});setCreds({...d.credentials,partner:p.name});}catch(e){setErr(e.message);}};
+  const F=(k,label,ph,type="text")=>(<label className="partner-field"><span>{label}</span><input className="org-input" type={type} value={form[k]} placeholder={ph} onChange={e=>setForm({...form,[k]:e.target.value})} /></label>);
+  return (<div className="org-stack">
+    <Panel eyebrow="Partners / Sponsors" title="Partners & Sponsors" description="Add partners/sponsors, prizes list, assigned event only access, and create partner ID + password + 2FA key from backend.">
+      {err&&<AlertBox type="error" message={err} onClose={()=>setErr("")}/>} {msg&&<AlertBox type="success" message={msg} onClose={()=>setMsg("")}/>}
+      {creds&&<div className="partner-creds"><b>{creds.partner} login — save now, shown only once</b>
+        <p>Partner ID: <code>{creds.partnerLoginId}</code></p><p>Email: <code>{creds.email}</code></p>
+        <p>Password: <code>{creds.password}</code></p><p>2FA key: <code>{creds.totpSecret}</code></p>
+        <p className="partner-note">Add 2FA key in Google Authenticator (or open otpauth link on phone): <code>{creds.otpauthUrl}</code></p>
+        <button className="outline-btn" onClick={()=>setCreds(null)}>Done, saved</button></div>}
+      <form className="org-form partner-form" onSubmit={submit}>
+        {F("name","Partner / Sponsor name","e.g. NexusCode")}
+        <label className="partner-field"><span>Category</span><select className="org-input" value={form.category} onChange={e=>setForm({...form,category:e.target.value})}>{CATS.map(c=><option key={c}>{c}</option>)}</select></label>
+        {F("contact_name","Contact person","e.g. Raviteja")} {F("contact_email","Contact email (for ID/pass)","partner@company.com","email")}
+        {F("logo_url","Logo URL","https://…/logo.png")} {F("website_url","Website URL","https://…")}
+        <label className="partner-field"><span>Assigned event (only access)</span><select className="org-input" value={form.assigned_event_id} onChange={e=>setForm({...form,assigned_event_id:e.target.value})}><option value="">Select event</option>{events.map(h=><option key={h.id} value={h.id}>{h.title}</option>)}</select></label>
+        {F("contribution","Contribution","e.g. IDE Sponsor")}
+        <label className="partner-field partner-wide"><span>Prizes list (one per line)</span><textarea className="org-input textarea" rows={4} value={form.prizes} placeholder={"1st Place Team: …\n2nd Place Team: …\n3rd Place Team: …"} onChange={e=>setForm({...form,prizes:e.target.value})} /></label>
+        <div className="partner-actions"><button className="primary-btn" type="submit">{editing?"Save partner":"Add partner / sponsor"}</button>
+        {editing&&<button className="outline-btn" type="button" onClick={()=>{setEditing(null);setForm(empty);}}>Cancel</button>}</div>
+      </form>
+    </Panel>
+    <Panel eyebrow="Created from backend" title="Partner accounts" description="Partner sees only assigned event students: team, name, email, CC ID, college.">
+      {loading?<Loading/>:partners.length?partners.map(p=>(<div key={p.id} className="partner-card">
+        {p.logo_url?<img src={p.logo_url} alt="" className="partner-logo"/>:<div className="partner-logo partner-initial">{(p.name||"?")[0]}</div>}
+        <div className="partner-main"><b>{p.name}</b> <span className="partner-chip">{p.category} Sponsor</span> <span className="partner-chip alt">{p.source||"Created from backend"}</span>
+          <p>{p.contact_name||"—"}{p.contact_email?` · ${p.contact_email}`:""} · Assigned: {p.assigned_event_title||"No event"} · Upcoming planning: 1</p>
+          {(p.prizes||[]).length>0&&<ul>{p.prizes.map((x,i)=><li key={i}>{x}</li>)}</ul>}
+          {(p.accounts||[]).map(a=><p key={a.id} className="partner-note">ID: <code>{a.partner_login_id}</code> · {a.email} · 2FA {a.totp_enabled?"on":"off"} <button className="outline-btn" onClick={()=>resetAccount(p,a)}>Reset pass + 2FA</button></p>)}
+        </div>
+        <div className="partner-btns"><button className="primary-btn" onClick={()=>createAccount(p)}>Create ID / Pass / 2FA</button>
+        <button className="outline-btn" onClick={()=>edit(p)}>Edit</button><button className="outline-btn" onClick={()=>remove(p)}>Remove</button></div>
+      </div>)):<Empty text="No partners yet. Add NexusCode above."/>}
+    </Panel>
+    <Panel eyebrow="Existing sponsors list" title="Event sponsor cards" description="Sponsors already shown to students. Adding a partner with website + assigned event syncs here automatically.">
+      {sponsors.length?sponsors.map(s=>(<div key={s.id} className="partner-card"><div className="partner-main"><b>{s.name}</b> <span className="partner-chip">{s.category||"Supportive"}</span><p>{s.event_title} · {s.prize_text||""}</p>{(s.prizes||[]).length>0&&<ul>{s.prizes.map((x,i)=><li key={i}>{x}</li>)}</ul>}</div></div>)):<Empty text="No sponsor cards yet."/>}
+    </Panel>
+  </div>);
 }
 
 export default OrganizerPanel;

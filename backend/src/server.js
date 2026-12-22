@@ -118,6 +118,7 @@ import aiAnalysisRoutes from "./routes/aiAnalysis.routes.js";
 ========================================================= */
 
 import monitoringRoutes from "./routes/monitoring.routes.js";
+import partnerRoutes from "./routes/partner.routes.js";
 
 /* =========================================================
    ENVIRONMENT
@@ -681,6 +682,8 @@ app.use(
   "/api/monitoring",
   monitoringRoutes
 );
+
+app.use("/api/partners", partnerRoutes);
 
 /* =========================================================
    404 HANDLER

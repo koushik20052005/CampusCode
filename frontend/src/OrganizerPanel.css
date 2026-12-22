@@ -3591,3 +3591,15 @@ body,
 .hack-sponsor-meta span { font-size: 12px; opacity: 0.75; }
 .hack-sponsor-meta a { font-size: 12px; color: #5e731d; word-break: break-all; }
 .hack-sponsor-logo-preview { height: 44px; max-width: 180px; object-fit: contain; }
+
+/* Partners / Sponsors */
+.partner-field{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:600}
+.partner-wide{grid-column:1/-1}.partner-actions{display:flex;gap:10px;align-items:center}
+.partner-card{display:flex;gap:16px;align-items:flex-start;padding:18px;border:1px solid #e5e0f2;border-radius:16px;margin-bottom:14px;background:#fff;flex-wrap:wrap}
+.partner-logo{width:56px;height:56px;object-fit:contain;border-radius:14px;background:#f6f4ff}
+.partner-initial{display:grid;place-items:center;font-weight:900;font-size:22px}
+.partner-main{flex:1;min-width:240px}.partner-main p{color:#64748b;margin:6px 0}.partner-main ul{margin:8px 0;padding-left:18px;color:#334155}
+.partner-chip{background:#a8e62e;color:#111;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800}
+.partner-chip.alt{background:#ede9ff;color:#5b21b6}.partner-btns{display:flex;flex-direction:column;gap:8px}
+.partner-creds{border:2px solid #a8e62e;background:#f7fee7;border-radius:16px;padding:18px;margin-bottom:18px;word-break:break-all}
+.partner-note{font-size:12.5px;color:#64748b}
