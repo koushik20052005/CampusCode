@@ -26,6 +26,32 @@ const NAV = [
 ];
 const PAGE_SIZE = 50;
 
+function SlashLogo({ size = 40 }) {
+  return (
+    <span className="cc-slashes" style={{ width: size, height: size }} aria-hidden="true">
+      <i className="s1" /><i className="s2" /><i className="s3" />
+    </span>
+  );
+}
+function PortalBrand({ compact = false }) {
+  return (
+    <div className={`portal-brand ${compact ? "compact" : ""}`}>
+      <SlashLogo size={compact ? 34 : 44} />
+      <div><b>CampusCode</b><span>Partner Portal</span></div>
+    </div>
+  );
+}
+function CountUp({ value }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let raf; const start = performance.now(); const dur = 900;
+    const tick = (t) => { const k = Math.min(1, (t - start) / dur); setN(Math.round(value * (1 - Math.pow(1 - k, 3)))); if (k < 1) raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return <>{n.toLocaleString("en-IN")}</>;
+}
+const MEDALS = [["🥇", "1st Place", "gold"], ["🥈", "2nd Place", "silver"], ["🥉", "3rd Place", "bronze"]];
+
 export default function PartnerPanel() {
   const [partner, setPartner] = useState(null);
   const [students, setStudents] = useState([]);
@@ -79,8 +105,8 @@ export default function PartnerPanel() {
     return (
       <div className="partner-wrap">
         <form className="partner-card partner-login" onSubmit={onLogin}>
-          <div className="partner-brand">CampusCode</div>
-          <h1>Partner Login</h1>
+          <PortalBrand />
+          <h1>Partner Login</h1><p className="partner-portal-tag">CampusCode Partner Portal</p>
           <p className="partner-muted">For official partners only. Use the Partner ID or email given by the CampusCode organizer — this is not the student login.</p>
           <label>Partner ID or Email<input value={login} onChange={(e) => setLogin(e.target.value)} placeholder="CC-PARTNER-XXXXXX or you@company.in" autoComplete="username" required /></label>
           <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></label>
@@ -118,18 +144,30 @@ export default function PartnerPanel() {
     </section>
   );
 
+  const prizes = partner.prizes || [];
   const contribution = (
-    <section className="partner-card">
-      <h2>Your Contribution</h2>
-      {partner.contribution && <p>{partner.contribution}</p>}
-      <ul className="partner-prizes">{(partner.prizes || []).map((p, i) => <li key={i}>{p}</li>)}</ul>
-      <p className="partner-quote">“Thanks for partnering. One big step changes a student's future.”</p>
+    <section className="partner-card anim-in">
+      <div className="partner-card-head"><div><span className="partner-eyebrow">Your impact</span><h2>Your Contribution</h2></div><span className="partner-chip">{partner.category} Sponsor</span></div>
+      {partner.contribution && <p className="partner-contrib-text">{partner.contribution}</p>}
+      <div className="prize-grid">
+        {prizes.slice(0, 3).map((p, i) => (
+          <article key={i} className={`prize-card ${MEDALS[i][2]}`} style={{ animationDelay: `${i * 0.12}s` }}>
+            <div className="prize-medal">{MEDALS[i][0]}</div>
+            <span className="prize-place">{MEDALS[i][1]} Team</span>
+            <p>{String(p).replace(/^\d+(st|nd|rd|th) Place Team:\s*/i, "")}</p>
+          </article>
+        ))}
+      </div>
+      {prizes.length > 3 && <div className="prize-extras">{prizes.slice(3).map((p, i) => <span key={i} className="partner-chip soft">✦ {p}</span>)}</div>}
+      <blockquote className="partner-quote">“Thanks for partnering. One big step changes a student's future.”<span>— Team CampusCode</span></blockquote>
     </section>
   );
 
   return (
     <div className="partner-shell">
       <aside className={`partner-sidebar ${menuOpen ? "open" : ""}`}>
+        <PortalBrand compact />
+        <div className="partner-side-divider" />
         <div className="partner-side-brand">
           {partner.logoUrl && <img src={partner.logoUrl} alt={partner.name} className="partner-logo small" />}
           <div><b>{partner.name}</b><span>{partner.category} Partner</span></div>
@@ -151,14 +189,14 @@ export default function PartnerPanel() {
       <div className="partner-main">
         <div className="partner-topbar">
           <button className="partner-burger" onClick={() => setMenuOpen(true)} aria-label="Open menu">☰</button>
-          <b>{NAV.find(([id]) => id === section)?.[1]}</b>
+          <SlashLogo size={26} /><b>CampusCode Partner Portal</b><span className="topbar-section">{NAV.find(([id]) => id === section)?.[1]}</span>
           <span>{partner.name}</span>
         </div>
 
         <header className="partner-hero">
           {partner.logoUrl && <img src={partner.logoUrl} alt={partner.name} className="partner-logo" />}
           <div>
-            <div className="partner-brand light">CampusCode · {partner.category} Partner</div>
+            <div className="partner-brand light">CampusCode Partner Portal · {partner.category} Partner</div>
             <h1>Thank you for partnering, {partner.name}</h1>
             <p>Welcome, {partner.accountName}. One big step changes a student's future.</p>
             <p className="partner-assigned">Assigned event: <b>{partner.assignedEvent?.title || "—"}</b> · Upcoming planning hackathons: {partner.upcomingPlanning ?? 1}</p>
@@ -168,10 +206,9 @@ export default function PartnerPanel() {
         {section === "overview" && (
           <>
             <div className="partner-stats">
-              <div className="partner-stat"><b>{students.length}</b><span>Registered students</span></div>
-              <div className="partner-stat"><b>{teams}</b><span>Teams</span></div>
-              <div className="partner-stat"><b>{colleges}</b><span>Colleges</span></div>
-              <div className="partner-stat"><b>{partner.upcomingPlanning ?? 1}</b><span>Upcoming planning</span></div>
+              {[["🎓", students.length, "Registered students"], ["👥", teams, "Teams"], ["🏫", colleges, "Colleges"], ["🚀", partner.upcomingPlanning ?? 1, "Upcoming planning"]].map(([icon, val, label], i) => (
+                <div key={label} className="partner-stat anim-in" style={{ animationDelay: `${i * 0.08}s` }}><span className="stat-icon">{icon}</span><b><CountUp value={val} /></b><span>{label}</span></div>
+              ))}
             </div>
             {contribution}
             <section className="partner-card"><h2>Students preview</h2><p className="partner-muted">Full list with search is in Students &amp; Teams.</p><button className="partner-btn" onClick={() => go("students")}>Open Students &amp; Teams →</button></section>
@@ -180,25 +217,40 @@ export default function PartnerPanel() {
         {section === "students" && studentsTable}
         {section === "contribution" && contribution}
         {section === "rounds" && (
-          <section className="partner-card"><h2>Rounds — {partner.assignedEvent?.title}</h2>
-            <p>Round 1 · Idea</p><p>Round 2 · PPT / Prototype</p><p>Round 3 · Demo</p>
+          <section className="partner-card anim-in"><div className="partner-card-head"><div><span className="partner-eyebrow">{partner.assignedEvent?.title}</span><h2>Rounds</h2></div></div>
+            <div className="round-grid">{[["1", "Idea", "Problem + solution pitch"], ["2", "PPT / Prototype", "Build the first version"], ["3", "Demo", "Ship it live"]].map(([n, t, d], i) => (
+              <article key={n} className="round-card anim-in" style={{ animationDelay: `${i * 0.1}s` }}><span className="round-num">{n}</span><h3>{t}</h3><p>{d}</p></article>))}
+            </div>
             <p className="partner-muted">Round dates and submissions are shared by the CampusCode organizer for your assigned event.</p></section>
         )}
         {section === "leaderboard" && (
-          <section className="partner-card"><h2>Leaderboard</h2><p className="partner-muted">Leaderboard appears here after round results are published for {partner.assignedEvent?.title}.</p></section>
+          <section className="partner-card anim-in"><div className="partner-card-head"><div><span className="partner-eyebrow">{partner.assignedEvent?.title}</span><h2>Leaderboard</h2></div><span className="partner-chip soft">★ Coming soon</span></div>
+            <div className="empty-state"><div className="empty-icon">🏆</div><p>Leaderboard appears here after round results are published.</p></div></section>
         )}
         {section === "mou" && (
-          <section className="partner-card"><h2>MoU &amp; Agreement</h2><p>Status: <b>Awaiting signature</b></p>
-            <p className="partner-muted">Organizer uploads the MoU draft, you sign and re-upload, organizer verifies. Contact CampusCode to complete your MoU.</p></section>
+          <section className="partner-card anim-in">
+            <div className="partner-card-head"><div><span className="partner-eyebrow">Agreement</span><h2>MoU &amp; Agreement</h2></div><span className="partner-chip warn">◐ Awaiting signature</span></div>
+            <div className="mou-status"><div className="mou-icon">▤</div><div><b>Your MoU is awaiting signature</b><p>Complete it to lock your partner benefits for {partner.assignedEvent?.title}.</p></div></div>
+            <div className="mou-steps">
+              {[["1", "Organizer uploads draft", "CampusCode shares the MoU draft"], ["2", "You sign & re-upload", "Sign and upload the copy"], ["3", "Organizer verifies", "Status turns signed & verified"]].map(([n, t, d], i) => (
+                <article key={n} className={`mou-step ${i === 0 ? "current" : ""} anim-in`} style={{ animationDelay: `${i * 0.1}s` }}><span>{n}</span><h3>{t}</h3><p>{d}</p></article>))}
+            </div>
+            <p className="partner-muted">Contact CampusCode to complete your MoU.</p></section>
         )}
         {section === "profile" && (
-          <section className="partner-card"><h2>Profile</h2>
-            <p><b>Partner:</b> {partner.name}</p><p><b>Account:</b> {partner.accountName}</p>
-            <p><b>Category:</b> {partner.category} Partner</p><p><b>Assigned event:</b> {partner.assignedEvent?.title}</p>
-            {partner.websiteUrl && <p><b>Website:</b> {partner.websiteUrl}</p>}
+          <section className="partner-card anim-in">
+            <div className="partner-card-head"><div><span className="partner-eyebrow">CampusCode Partner Portal</span><h2>Profile</h2></div><span className="partner-chip">{partner.category} Partner</span></div>
+            <div className="profile-hero">
+              {partner.logoUrl && <img src={partner.logoUrl} alt={partner.name} className="partner-logo" />}
+              <div><h3>{partner.name}</h3><p>Welcome, {partner.accountName} — thanks for partnering with CampusCode.</p></div>
+            </div>
+            <div className="profile-grid">
+              {[["Partner", partner.name], ["Account", partner.accountName], ["Category", `${partner.category} Partner`], ["Assigned event", partner.assignedEvent?.title || "—"], ["Upcoming planning", partner.upcomingPlanning ?? 1], ...(partner.websiteUrl ? [["Website", partner.websiteUrl]] : [])].map(([label, val], i) => (
+                <article key={label} className="profile-field anim-in" style={{ animationDelay: `${i * 0.06}s` }}><span>{label}</span>{label === "Website" ? <a href={val} target="_blank" rel="noreferrer">{val} ↗</a> : <b>{val}</b>}</article>))}
+            </div>
             <button className="partner-btn" onClick={logout}>Log out</button></section>
         )}
-        <footer className="partner-foot">CampusCode · Build. Compete. Ship.</footer>
+        <footer className="partner-foot"><SlashLogo size={20} /> CampusCode Partner Portal · Build. Compete. Ship.</footer>
       </div>
     </div>
   );

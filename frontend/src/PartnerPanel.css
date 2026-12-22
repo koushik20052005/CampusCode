@@ -64,3 +64,60 @@
   .partner-hero h1{font-size:22px}
   .partner-search{min-width:0;width:100%}
 }
+
+/* Partner Portal branding + cards */
+.cc-slashes{position:relative;display:inline-flex;gap:3px;flex:none;align-items:stretch}
+.cc-slashes i{flex:1;transform:skewX(-17deg);border-radius:2px}
+.cc-slashes .s1{background:#fff}.cc-slashes .s2{background:#7566ff}.cc-slashes .s3{background:#8bcf19}
+.partner-wrap .cc-slashes .s1,.partner-card .cc-slashes .s1{background:#111}
+.portal-brand{display:flex;gap:12px;align-items:center}
+.portal-brand b{display:block;font-size:19px;letter-spacing:-.02em;line-height:1.1}
+.portal-brand span{color:#a8e62e;font-family:"DM Mono",monospace;font-size:11px;text-transform:uppercase;letter-spacing:.16em}
+.portal-brand.compact b{font-size:16px}
+.partner-side-divider{height:1px;background:linear-gradient(90deg,#a8e62e,#7566ff,transparent);opacity:.6}
+.partner-portal-tag{margin:-8px 0 0;color:#82b91a;font-family:"DM Mono",monospace;font-size:12px;text-transform:uppercase;letter-spacing:.14em}
+@keyframes partnerIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.anim-in{animation:partnerIn .55s cubic-bezier(.2,.8,.2,1) both}
+.partner-card{box-shadow:0 8px 28px rgba(0,0,0,.05)}
+.partner-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.partner-card-head h2{margin:2px 0 0;font-size:24px;letter-spacing:-.02em}
+.partner-eyebrow{color:#82b91a;font-family:"DM Mono",monospace;font-size:11px;text-transform:uppercase;letter-spacing:.16em}
+.partner-chip{background:#a8e62e;color:#111;font-weight:800;font-size:12px;padding:7px 12px;border-radius:999px;white-space:nowrap}
+.partner-chip.soft{background:#f1f7e3;color:#4c6b12}
+.partner-chip.warn{background:#fff3d6;color:#8a5a00}
+.partner-contrib-text{color:#444;font-size:16px;margin:0 0 18px}
+.prize-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.prize-card{border-radius:16px;padding:20px;border:1px solid #deded8;background:#fbfbf8;animation:partnerIn .6s both;transition:transform .2s,box-shadow .2s}
+.prize-card:hover{transform:translateY(-4px);box-shadow:0 16px 34px rgba(0,0,0,.12)}
+.prize-card.gold{background:linear-gradient(145deg,#fff8dc,#fff);border-color:#ecd27a}
+.prize-card.silver{background:linear-gradient(145deg,#f2f4f7,#fff);border-color:#cfd6de}
+.prize-card.bronze{background:linear-gradient(145deg,#fdf0e4,#fff);border-color:#e8c39a}
+.prize-medal{font-size:38px;line-height:1}
+.prize-place{display:block;margin:10px 0 6px;font-family:"DM Mono",monospace;text-transform:uppercase;letter-spacing:.12em;font-size:12px;color:#666}
+.prize-card p{margin:0;font-weight:700;line-height:1.5}
+.prize-extras{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.partner-quote{margin:20px 0 0;background:#090909;color:#fff;border-radius:14px;padding:18px 20px;font-size:17px;font-weight:700}
+.partner-quote span{display:block;margin-top:6px;color:#a8e62e;font-size:13px}
+.partner-stat{transition:transform .2s,box-shadow .2s}
+.partner-stat:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(0,0,0,.1)}
+.stat-icon{font-size:22px}
+.partner-stat b{margin:6px 0 2px}
+.profile-hero{display:flex;gap:16px;align-items:center;background:#090909;color:#fff;border-radius:16px;padding:18px;margin-bottom:16px;flex-wrap:wrap}
+.profile-hero h3{margin:0;font-size:24px}.profile-hero p{margin:4px 0 0;color:#ccc}
+.profile-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:18px}
+.profile-field{background:#f8f8f5;border:1px solid #e4e4dc;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:6px;word-break:break-word}
+.profile-field span{color:#888;font-family:"DM Mono",monospace;font-size:11px;text-transform:uppercase;letter-spacing:.14em}
+.profile-field b{font-size:16px}.profile-field a{color:#5b4ee6;font-weight:700}
+.mou-status{display:flex;gap:16px;align-items:center;background:linear-gradient(135deg,#fff8dc,#fff);border:1px solid #ecd27a;border-radius:16px;padding:18px;margin-bottom:16px}
+.mou-icon{font-size:30px;background:#fff;border-radius:12px;padding:10px 14px}
+.mou-status p{margin:4px 0 0;color:#666}
+.mou-steps,.round-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
+.mou-step,.round-card{background:#f8f8f5;border:1px solid #e4e4dc;border-radius:14px;padding:18px}
+.mou-step span,.round-num{display:inline-flex;width:34px;height:34px;border-radius:50%;background:#111;color:#a8e62e;align-items:center;justify-content:center;font-weight:900}
+.mou-step.current{border-color:#a8e62e;box-shadow:0 0 0 3px rgba(168,230,46,.25)}
+.mou-step h3,.round-card h3{margin:12px 0 4px}.mou-step p,.round-card p{margin:0;color:#666}
+.empty-state{text-align:center;padding:34px 16px;background:#f8f8f5;border:1px dashed #cfcfc4;border-radius:16px;color:#666}
+.empty-icon{font-size:44px}
+.partner-foot{display:flex;gap:8px;align-items:center;justify-content:center}
+.topbar-section{color:#aaa!important}
+@media(max-width:860px){.partner-card{padding:18px}.prize-grid,.profile-grid,.mou-steps,.round-grid{grid-template-columns:1fr}.partner-topbar b{font-size:14px}}
