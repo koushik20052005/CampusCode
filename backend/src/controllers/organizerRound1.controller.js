@@ -186,6 +186,9 @@ export async function getRound1Submissions(req, res) {
         r1.demo_url,
         r1.pdf_url,
         r1.organizer_note,
+        r1.adaption_email,
+        r1.adaption_project_url,
+        r1.adaption_registered,
         r1.status,
 
         r1.ai_score,
@@ -305,6 +308,9 @@ export async function getRound1Submissions(req, res) {
         pdf_url: submission.pdf_url,
 
         organizer_note: submission.organizer_note,
+        adaption_email: submission.adaption_email || null,
+        adaption_project_url: submission.adaption_project_url || null,
+        adaption_registered: submission.adaption_registered === true,
 
         status: submission.status,
 
@@ -749,10 +755,10 @@ export async function analyzeRound1Submission(req, res) {
        STATUS
     ----------------------------------------------------- */
 
-    if (submission.status === "DRAFT") {
+    if (submission.status === "DRAFT" || submission.status === "PENDING_APPROVAL") {
       return res.status(400).json({
         success: false,
-        message: "Draft submissions cannot be analyzed",
+        message: "Only leader-approved submissions can be analyzed",
       });
     }
 
@@ -1268,13 +1274,13 @@ export async function decideRound1(req, res) {
     ----------------------------------------------------- */
 
     if (
-      submission.submission_status ===
-      "DRAFT"
+      submission.submission_status === "DRAFT" ||
+      submission.submission_status === "PENDING_APPROVAL"
     ) {
       return res.status(400).json({
         success: false,
         message:
-          "Draft submissions cannot be selected or rejected",
+          "Only leader-approved submissions can be selected or rejected",
       });
     }
 

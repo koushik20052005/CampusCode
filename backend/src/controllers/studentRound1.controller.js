@@ -3,6 +3,24 @@ import pool from "../config/db.js";
 import {
   enqueueAnalysisJob,
 } from "../services/aiAnalysis.worker.js";
+// Adaption gate (OpenVerse): validate types BEFORE any save so a bad
+// payload can never 500 after the row is written. Returns clean values
+// or {error}. Non-OpenVerse events pass through with nulls.
+function cleanAdaption(title, email, projectUrl, registered) {
+  const isOpenVerse = /openverse/i.test(title || "");
+  if (email !== undefined && email !== null && typeof email !== "string")
+    return { error: "Adaption account email must be text" };
+  if (projectUrl !== undefined && projectUrl !== null && typeof projectUrl !== "string")
+    return { error: "Adaption project link must be text" };
+  const cleanEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
+  const cleanProject = typeof projectUrl === "string" ? projectUrl.trim() : "";
+  if (cleanProject && (cleanProject.length > 500 || !/^https?:\/\//i.test(cleanProject)))
+    return { error: "Adaption project link must be a valid http(s) URL" };
+  if (isOpenVerse && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || registered !== true))
+    return { error: "Register on Adaption Labs and enter your Adaption account email to unlock submission." };
+  return { isOpenVerse, email: cleanEmail || null, project: cleanProject || null, registered: registered === true };
+}
+
 /* =========================================================
    GET ROUND 1 STATUS
    GET /api/student/round1/hackathons/:hackathonId
@@ -183,6 +201,9 @@ export async function getRound1Status(req, res) {
         s.demo_url,
         s.pdf_url,
         s.organizer_note,
+        s.adaption_email,
+        s.adaption_project_url,
+        s.adaption_registered,
         s.status,
         s.submitted_at,
         s.created_at,
@@ -374,6 +395,9 @@ export async function submitRound1(req, res) {
       demo_url,
       pdf_url,
       organizer_note,
+      adaption_email,
+      adaption_project_url,
+      adaption_registered,
     } = req.body;
 
 
@@ -427,6 +451,10 @@ export async function submitRound1(req, res) {
       hackathonResult.rows[0];
 
 
+    const adaption = cleanAdaption(hackathon.title, adaption_email, adaption_project_url, adaption_registered);
+    if (adaption.error) {
+      return res.status(400).json({ success:false, message: adaption.error });
+    }
     // -----------------------------------------------------
     // 3. CHECK ROUND 1
     // -----------------------------------------------------
@@ -690,6 +718,9 @@ export async function submitRound1(req, res) {
             leader_note = NULL,
             approved_by = COALESCE($7, approved_by),
             submitted_at = COALESCE($8, submitted_at),
+            adaption_email = $9,
+            adaption_project_url = $10,
+            adaption_registered = $11,
             updated_at = NOW()
           WHERE id = $6
           RETURNING
@@ -716,6 +747,9 @@ export async function submitRound1(req, res) {
             existing.id,
             newApprovedBy,
             newSubmittedAt,
+            adaption.email,
+            adaption.project,
+            adaption.registered,
           ]
         )
         : await pool.query(
@@ -727,6 +761,9 @@ export async function submitRound1(req, res) {
             leader_note = NULL,
             approved_by = COALESCE($4, approved_by),
             submitted_at = COALESCE($5, submitted_at),
+            adaption_email = $6,
+            adaption_project_url = $7,
+            adaption_registered = $8,
             updated_at = NOW()
           WHERE id = $3
           RETURNING
@@ -750,6 +787,9 @@ export async function submitRound1(req, res) {
             existing.id,
             newApprovedBy,
             newSubmittedAt,
+            adaption.email,
+            adaption.project,
+            adaption.registered,
           ]
         );
 
@@ -767,7 +807,69 @@ export async function submitRound1(req, res) {
             pdf_url,
             organizer_note,
             status,
-            submitted_at
+            submitted_at,
+            adaption_email,
+            adaption_project_url,
+            adaption_registered
+          )
+
+          VALUES (
+            $1,
+            $2,
+            $3,
+            $4,
+            $5,
+            $6,
+            $7,
+            $8,
+            $9,
+            $10,
+            $11,
+            $12
+          )
+
+          RETURNING
+            id,
+            hackathon_id,
+            team_id,
+            submitted_by,
+            problem_statement,
+            github_url,
+            demo_url,
+            pdf_url,
+            organizer_note,
+            status,
+            submitted_at,
+            created_at,
+            updated_at
+          `,
+          [
+            hackathonId,
+            team.team_id,
+            studentId,
+            cleanGithub,
+            cleanDemo,
+            cleanPdf || null,
+            cleanOrganizerNote,
+            newStatus,
+            newSubmittedAt,
+            adaption.email,
+            adaption.project,
+            adaption.registered,
+          ]
+        )
+        : await pool.query(
+          `
+          INSERT INTO round1_submissions (
+            hackathon_id,
+            team_id,
+            submitted_by,
+            problem_statement,
+            status,
+            submitted_at,
+            adaption_email,
+            adaption_project_url,
+            adaption_registered
           )
 
           VALUES (
@@ -801,56 +903,12 @@ export async function submitRound1(req, res) {
             hackathonId,
             team.team_id,
             studentId,
-            cleanGithub,
-            cleanDemo,
-            cleanPdf || null,
-            cleanOrganizerNote,
-            newStatus,
-            newSubmittedAt,
-          ]
-        )
-        : await pool.query(
-          `
-          INSERT INTO round1_submissions (
-            hackathon_id,
-            team_id,
-            submitted_by,
-            problem_statement,
-            status,
-            submitted_at
-          )
-
-          VALUES (
-            $1,
-            $2,
-            $3,
-            $4,
-            $5,
-            $6
-          )
-
-          RETURNING
-            id,
-            hackathon_id,
-            team_id,
-            submitted_by,
-            problem_statement,
-            github_url,
-            demo_url,
-            pdf_url,
-            organizer_note,
-            status,
-            submitted_at,
-            created_at,
-            updated_at
-          `,
-          [
-            hackathonId,
-            team.team_id,
-            studentId,
             cleanProblemStatement,
             newStatus,
             newSubmittedAt,
+            adaption.email,
+            adaption.project,
+            adaption.registered,
           ]
         );
 
@@ -912,6 +970,9 @@ export async function submitRound1(req, res) {
 
       submission: {
         ...submission,
+        adaption_email: adaption.email,
+        adaption_project_url: adaption.project,
+        adaption_registered: adaption.registered,
 
         team_name:
           team.team_name,
@@ -986,12 +1047,16 @@ async function findTeamPendingSubmission(req, res, studentId, hackathonId) {
     SELECT
       t.id AS team_id,
       t.name AS team_name,
-      t.leader_id AS leader_id
+      t.leader_id AS leader_id,
+      h.title AS hackathon_title
 
     FROM team_members tm
 
     INNER JOIN teams t
       ON t.id = tm.team_id
+
+    INNER JOIN hackathons h
+      ON h.id = t.hackathon_id
 
     WHERE tm.user_id = $1
       AND t.hackathon_id = $2
@@ -1033,6 +1098,9 @@ async function findTeamPendingSubmission(req, res, studentId, hackathonId) {
       demo_url,
       pdf_url,
       organizer_note,
+      adaption_email,
+      adaption_project_url,
+      adaption_registered,
       status,
       submitted_at
 
@@ -1100,6 +1168,9 @@ export async function approveRound1(req, res) {
       demo_url,
       pdf_url,
       organizer_note,
+      adaption_email,
+      adaption_project_url,
+      adaption_registered,
     } = req.body;
 
     const found = await findTeamPendingSubmission(
@@ -1169,6 +1240,19 @@ export async function approveRound1(req, res) {
       }
     }
 
+    // Adaption gate on approve too: merged (leader edit ?? member's
+    // stored values) must pass, so a direct API approve cannot bypass
+    // or blank the member's Adaption signup.
+    const adaption = cleanAdaption(
+      team.hackathon_title,
+      adaption_email !== undefined ? adaption_email : submission.adaption_email,
+      adaption_project_url !== undefined ? adaption_project_url : submission.adaption_project_url,
+      adaption_registered !== undefined ? adaption_registered : submission.adaption_registered
+    );
+    if (adaption.error) {
+      return res.status(400).json({ success: false, message: adaption.error });
+    }
+
     const updatedResult = isDemoRound
       ? await pool.query(
         `
@@ -1182,6 +1266,9 @@ export async function approveRound1(req, res) {
           approved_by = $5,
           leader_note = NULL,
           submitted_at = NOW(),
+          adaption_email = $7,
+          adaption_project_url = $8,
+          adaption_registered = $9,
           updated_at = NOW()
         WHERE id = $6
         RETURNING
@@ -1207,6 +1294,9 @@ export async function approveRound1(req, res) {
           cleanOrganizerNote || null,
           studentId,
           submission.id,
+          adaption.email,
+          adaption.project,
+          adaption.registered,
         ]
       )
       : await pool.query(
@@ -1218,6 +1308,9 @@ export async function approveRound1(req, res) {
           approved_by = $2,
           leader_note = NULL,
           submitted_at = NOW(),
+          adaption_email = $4,
+          adaption_project_url = $5,
+          adaption_registered = $6,
           updated_at = NOW()
         WHERE id = $3
         RETURNING
@@ -1236,7 +1329,7 @@ export async function approveRound1(req, res) {
           created_at,
           updated_at
         `,
-        [cleanProblemStatement, studentId, submission.id]
+        [cleanProblemStatement, studentId, submission.id, adaption.email, adaption.project, adaption.registered]
       );
 
     const approved = updatedResult.rows[0];
@@ -1272,7 +1365,7 @@ export async function approveRound1(req, res) {
       message: isDemoRound
         ? "Round 1 demo approved and submitted"
         : "Round 1 idea approved and submitted",
-      submission: approved,
+      submission: { ...approved, adaption_email: adaption.email, adaption_project_url: adaption.project, adaption_registered: adaption.registered },
     });
   } catch (error) {
     console.error(

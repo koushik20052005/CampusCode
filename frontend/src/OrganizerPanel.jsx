@@ -3646,6 +3646,7 @@ function OrganizerSubmissions({
           s.submitted_by?.name,
           s.team_id,
           s.problem_statement,
+          s.adaption_email,
           s.project_description,
         ]
           .filter(Boolean)
@@ -3656,6 +3657,41 @@ function OrganizerSubmissions({
   const pendingCount = items.filter(
     (s) => !(s.ai_analyzed_at || s.ai_score != null)
   ).length;
+
+  const adaptionExportItems = (() => {
+    const seen = new Set();
+    return visibleItems.filter((s) => {
+      const status = s.decision?.decision || s.status || "";
+      const email = String(s.adaption_email || "").trim().toLowerCase();
+      if (!email || !s.adaption_registered) return false;
+      if (["DRAFT", "PENDING_APPROVAL"].includes(status)) return false;
+      if (seen.has(email)) return false;
+      seen.add(email);
+      return true;
+    });
+  })();
+
+  const exportAdaptionCsv = () => {
+    const esc = (v) => {
+      let text = String(v ?? "");
+      if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+      return `"${text.replace(/"/g, '""')}"`;
+    };
+    const rows = [["team_name","leader_name","leader_email","submitted_by_name","submitted_by_email","adaption_email","adaption_project_url","adaption_registered","status","submitted_at"]];
+    adaptionExportItems.forEach((s) => rows.push([
+      s.team_name || s.team?.name || "", s.team?.leader_name || "", s.team?.leader_email || "",
+      s.submitted_by_name || s.submitted_by?.name || "", s.submitted_by_email || s.submitted_by?.email || "",
+      s.adaption_email || "", s.adaption_project_url || "", s.adaption_registered ? "YES" : "NO",
+      s.decision?.decision || s.status || "", s.submitted_at || s.created_at || "",
+    ]));
+    const blob = new Blob(["\uFEFF" + rows.map((r) => r.map(esc).join(",")).join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `adaption-mails-${(hackathon?.title || "hackathon").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const load = async (roundNumber = round) => {
     if (!hackathon?.id) {
@@ -3976,6 +4012,11 @@ function OrganizerSubmissions({
             <span>AI score: <b>{aiScore ?? "Not analyzed"}</b></span>
             <span>Submitted: {dateText(s.submitted_at || s.created_at)}</span>
           </div>
+          <div className="submission-meta organizer-submission-meta">
+            <span>Adaption: <b>{s.adaption_registered ? "Registered" : "Not registered"}</b></span>
+            <span>{s.adaption_email || "No Adaption email"}</span>
+            {s.adaption_project_url && <span>Project link added</span>}
+          </div>
           {(s.ai?.novelty_score != null || s.ai?.impact_score != null) && (
             <div className="organizer-ai-metrics organizer-ai-metrics-compact">
               <div><b>{s.ai?.novelty_score ?? "—"}</b><span>Novelty</span></div>
@@ -4157,6 +4198,11 @@ function OrganizerSubmissions({
               {bulkProgress
                 ? `Analyzing ${bulkProgress.done}/${bulkProgress.total}…`
                 : `Analyze All (${pendingCount} pending)`}
+            </button>
+          )}
+          {round === 1 && (
+            <button type="button" className="outline-btn small" disabled={!items.length} onClick={exportAdaptionCsv}>
+              Export Adaption mails CSV ({adaptionExportItems.length})
             </button>
           )}
           {searchText && (
@@ -4475,6 +4521,14 @@ function OrganizerSubmissionModal({
             </b>
           </span>
         </div>
+
+        {round === 1 && (
+          <section className="organizer-ai-panel" style={{ marginTop: 14 }}>
+            <div className="organizer-ai-panel-head"><div><span>ADAPTION LABS</span><strong>{submission?.adaption_registered ? "Registered" : "Not registered"}</strong></div></div>
+            <p style={{ margin: "8px 0 4px" }}>Adaption email: <b>{submission?.adaption_email || "—"}</b></p>
+            <p style={{ margin: "4px 0" }}>Project: {submission?.adaption_project_url ? <a href={submission.adaption_project_url} target="_blank" rel="noreferrer">{submission.adaption_project_url}</a> : "—"}</p>
+          </section>
+        )}
 
         {/* GEMINI AI */}
         {!isRound3 && (

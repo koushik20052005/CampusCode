@@ -6106,3 +6106,15 @@ body.quiz-taking .student-mobile-topbar {
 .round-countdown span{display:block;font:500 10px 'DM Mono',monospace;letter-spacing:.12em;color:#999;margin-top:3px}
 .round-chip-row{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
 @media(max-width:640px){.round-pipeline-meta{align-items:flex-start}.round-countdown{text-align:left}.round-chip-row{justify-content:flex-start}}
+
+.adaption-r1-card{border:1px solid #e3e3dc;border-radius:20px;overflow:hidden;background:#fff;margin:18px 0;box-shadow:0 18px 45px rgba(20,20,20,.08);text-align:left}
+.adaption-r1-head{background:linear-gradient(120deg,#0b0b10,#17142b);color:#fff;padding:18px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:3px solid #a7d94b}
+.adaption-r1-logos{display:flex;gap:10px;align-items:center;font-size:18px}.adaption-r1-logos span{color:#a7d94b}
+.adaption-r1-pill{font:500 9px 'DM Mono';letter-spacing:.14em;border:1px solid #555;border-radius:999px;padding:7px 10px}
+.adaption-r1-body{padding:24px}.adaption-r1-body h3{font-size:27px;letter-spacing:-.03em;margin:0 0 8px}.adaption-r1-body mark{background:#dff5b8;padding:0 4px}
+.adaption-r1-body p{color:#666;line-height:1.6}.adaption-r1-steps{display:flex;gap:18px;flex-wrap:wrap;margin:16px 0;color:#555;font-size:12px}.adaption-r1-steps b{color:#7665ff;font-family:'DM Mono'}
+.adaption-r1-open{display:inline-block;background:#111;color:#fff;padding:12px 16px;border-radius:8px;text-decoration:none;font-weight:700;margin-bottom:18px}
+.adaption-r1-body label{display:block;font-weight:700;font-size:13px;margin:12px 0 6px}
+.adaption-r1-body input[type=email],.adaption-r1-body input:not([type=checkbox]){width:100%;box-sizing:border-box;padding:12px;border:1px solid #ddd;border-radius:8px}
+.adaption-r1-check{display:flex!important;gap:9px;align-items:flex-start;font-weight:500!important}
+@media(max-width:640px){.adaption-r1-head{flex-direction:column;align-items:flex-start}.adaption-r1-body{padding:18px}.adaption-r1-body h3{font-size:22px}}
