@@ -74,6 +74,7 @@ import {
   importHackathonParticipantsCsv,
   setImportTempPasswords,
   repairMergedTeams,
+  cleanupDuplicateLeaderTeams,
 } from "../controllers/participantImport.controller.js";
 
 import {
@@ -609,6 +610,15 @@ router.post(
   requireAuth,
   requireRole("ORGANIZER", "ADMIN"),
   repairMergedTeams
+);
+
+/* Cleanup duplicate leader teams (rename shells). Dry-run by
+   default; real run needs dryRun:false in the body. */
+router.post(
+  "/:id/import-participants/cleanup-duplicate-teams",
+  requireAuth,
+  requireRole("ORGANIZER", "ADMIN"),
+  cleanupDuplicateLeaderTeams
 );
 
 /* ZeptoMail bulk mail: test, participant announcement,

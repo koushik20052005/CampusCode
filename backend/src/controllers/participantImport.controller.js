@@ -115,7 +115,15 @@ const cleanPayload = (body, maxTeams = MAX_TEAMS_PER_REQUEST) => {
     if (!members.some((m) => m.role === "LEADER")) {
       members[0].role = "LEADER";
     }
-    return { unstopTeamId, name, members };
+    // Unstop defaults Team Name to the leader's name (or email
+    // prefix) when a student registers before naming the team.
+    // Flag it so dry-run can warn instead of silently importing.
+    const leaderMember = members.find((m) => m.role === "LEADER");
+    const nameKey = name.toLowerCase();
+    const nameIsDefault =
+      nameKey === leaderMember.name.toLowerCase() ||
+      nameKey === leaderMember.email.split("@")[0].toLowerCase();
+    return { unstopTeamId, name, members, nameIsDefault };
   });
 
   // Deterministic de-duplication of team names within payload:
@@ -141,6 +149,17 @@ const cleanPayload = (body, maxTeams = MAX_TEAMS_PER_REQUEST) => {
 | client + hackathon ownership check. Throws err.status=400
 | for staff-account emails. One transaction per call.
 */
+let unstopTeamIdColumnCache = null;
+async function hasUnstopTeamIdColumn(client) {
+  if (unstopTeamIdColumnCache !== null) return unstopTeamIdColumnCache;
+  const r = await client.query(
+    `SELECT 1 FROM information_schema.columns
+     WHERE table_name = 'teams' AND column_name = 'unstop_team_id'`
+  );
+  unstopTeamIdColumnCache = r.rows.length > 0;
+  return unstopTeamIdColumnCache;
+}
+
 let tempColumnsCache = null;
 async function hasTempPasswordColumns(client) {
   if (tempColumnsCache !== null) return tempColumnsCache;
@@ -175,13 +194,61 @@ async function runImportBatch(client, hackathon, user, payload, dryRun, generate
     throw err;
   }
 
+  const hasUnstopId = await hasUnstopTeamIdColumn(client);
   const existingTeams = await client.query(
-    `SELECT id, name FROM teams WHERE hackathon_id = $1`,
+    hasUnstopId
+      ? `SELECT id, name, leader_id, unstop_team_id FROM teams WHERE hackathon_id = $1`
+      : `SELECT id, name, leader_id, NULL AS unstop_team_id FROM teams WHERE hackathon_id = $1`,
     [hackathonId]
   );
-  const existingTeamNames = new Set(
-    existingTeams.rows.map((t) => t.name.toLowerCase())
+  const teamByUnstopId = new Map(
+    existingTeams.rows
+      .filter((t) => t.unstop_team_id)
+      .map((t) => [String(t.unstop_team_id), t])
   );
+  const teamByLeaderId = new Map(
+    existingTeams.rows.map((t) => [String(t.leader_id), t])
+  );
+  const teamByName = new Map(
+    existingTeams.rows.map((t) => [t.name.toLowerCase(), t])
+  );
+  // Match an incoming team to a portal team: stable Unstop id
+  // first, then the leader (catches pre-047 imports whose name
+  // was the leader default), then exact name.
+  const matchExistingTeam = (team) => {
+    if (team.unstopTeamId && teamByUnstopId.has(String(team.unstopTeamId))) {
+      return teamByUnstopId.get(String(team.unstopTeamId));
+    }
+    const leaderMember = team.members.find((m) => m.role === "LEADER");
+    const leaderUser = leaderMember
+      ? existingByEmail.get(leaderMember.email)
+      : null;
+    if (leaderUser && teamByLeaderId.has(String(leaderUser.id))) {
+      const byLeader = teamByLeaderId.get(String(leaderUser.id));
+      // Only trust leader-match when the portal name looks like
+      // an Unstop default or the incoming name is a rename of
+      // it — a leader with a differently-named real team plus a
+      // second intended team must not merge. Default-name check:
+      const portalKey = byLeader.name.toLowerCase();
+      const leaderKey = (leaderMember?.name || "").toLowerCase();
+      const prefixKey = (leaderMember?.email || "").split("@")[0].toLowerCase();
+      if (portalKey === leaderKey || portalKey === prefixKey) return byLeader;
+      if (byLeader.unstop_team_id && team.unstopTeamId &&
+          String(byLeader.unstop_team_id) !== String(team.unstopTeamId)) {
+        return null;
+      }
+      return byLeader;
+    }
+    return teamByName.get(team.name.toLowerCase()) || null;
+  };
+  const matchedTeams = payload.teams.map((t) => matchExistingTeam(t));
+  const teamsRenamed = payload.teams
+    .map((t, i) => ({ team: t, existing: matchedTeams[i] }))
+    .filter(({ team, existing }) => existing && existing.name !== team.name)
+    .map(({ team, existing }) => ({ from: existing.name, to: team.name }));
+  const defaultNameTeams = payload.teams
+    .filter((t) => t.nameIsDefault)
+    .map((t) => t.name);
 
   const summary = {
     dryRun,
@@ -193,12 +260,14 @@ async function runImportBatch(client, hackathon, user, payload, dryRun, generate
     participantsInPayload: allEmails.length,
     usersExisting: existingByEmail.size,
     usersNew: allEmails.length - existingByEmail.size,
-    teamsExisting: payload.teams.filter((t) =>
-      existingTeamNames.has(t.name.toLowerCase())
-    ).length,
-    teamsNew: payload.teams.filter(
-      (t) => !existingTeamNames.has(t.name.toLowerCase())
-    ).length,
+    teamsExisting: matchedTeams.filter(Boolean).length,
+    teamsNew: matchedTeams.filter((t) => !t).length,
+    // Rename sync plan (applied on real import): portal teams
+    // whose Unstop name changed since the last import.
+    teamsRenamed,
+    // Unstop default names (leader name / email prefix): ask
+    // these teams to rename; import still proceeds.
+    defaultNameTeams,
   };
 
   if (dryRun) {
@@ -219,6 +288,7 @@ async function runImportBatch(client, hackathon, user, payload, dryRun, generate
   const credentials = [];
   let usersCreated = 0;
   let teamsCreated = 0;
+  let teamsRenamedApplied = 0;
   let participantsAdded = 0;
   let membersAdded = 0;
 
@@ -316,23 +386,97 @@ async function runImportBatch(client, hackathon, user, payload, dryRun, generate
 
     const leader = memberIds.find((m) => m.role === "LEADER");
 
-    // Global duplicate-name guard (across UI chunks / delta
-    // imports): an existing team with this name but a DIFFERENT
-    // leader is a different intended team that happens to share
-    // the name — suffix it instead of merging members into it.
-    // Same leader = same team re-imported, reuse as before.
+    // Rename sync: match by Unstop team id, then leader, then
+    // name. A matched team whose CSV name changed is RENAMED
+    // in place (same team id, members/submissions untouched)
+    // instead of creating a duplicate shell — this is what
+    // fixes leader-name teams for all 800+ teams at once on
+    // the next delta import, no per-team manual rename.
+    const matched = matchExistingTeam(team);
     let finalTeamName = team.name;
-    for (let attempt = 0; attempt < 10; attempt++) {
+    let teamId = matched?.id || null;
+
+    if (matched && matched.name !== team.name) {
+      // Name clash with a DIFFERENT team: suffix, don't steal.
       const clash = await client.query(
-        `SELECT id, leader_id FROM teams WHERE hackathon_id = $1 AND name = $2`,
-        [hackathonId, finalTeamName]
+        `SELECT id FROM teams
+         WHERE hackathon_id = $1 AND lower(name) = lower($2) AND id <> $3`,
+        [hackathonId, team.name, matched.id]
       );
-      if (clash.rows.length === 0) break;
-      if (String(clash.rows[0].leader_id) === String(leader.userId)) break;
-      const tag = (team.unstopTeamId || String(attempt + 2)).slice(-4);
-      finalTeamName = attempt === 0
-        ? `${team.name} (${tag})`.slice(0, 150)
-        : `${team.name} (${tag}-${attempt + 1})`.slice(0, 150);
+      if (clash.rows.length > 0) {
+        const tag = (team.unstopTeamId || "team").slice(-4);
+        finalTeamName = `${team.name} (${tag})`.slice(0, 150);
+      }
+      await client.query(
+        hasUnstopId
+          ? `UPDATE teams SET name = $1, leader_id = $2,
+               unstop_team_id = COALESCE(NULLIF(unstop_team_id, ''), $3),
+               updated_at = NOW()
+             WHERE id = $4`
+          : `UPDATE teams SET name = $1, leader_id = $2, updated_at = NOW()
+             WHERE id = $4`,
+        hasUnstopId
+          ? [finalTeamName, leader.userId, team.unstopTeamId || null, matched.id]
+          : [finalTeamName, leader.userId, null, matched.id]
+      );
+      teamsRenamedApplied += 1;
+      matched.name = finalTeamName;
+    } else if (matched && hasUnstopId && team.unstopTeamId && !matched.unstop_team_id) {
+      // Backfill stable identity for pre-047 teams.
+      await client.query(
+        `UPDATE teams SET unstop_team_id = $1 WHERE id = $2`,
+        [team.unstopTeamId, matched.id]
+      );
+      matched.unstop_team_id = team.unstopTeamId;
+    }
+
+    if (!teamId) {
+      // Global duplicate-name guard (across UI chunks / delta
+      // imports): an existing team with this name but a
+      // DIFFERENT leader is a different intended team that
+      // happens to share the name — suffix it instead of
+      // merging members into it.
+      for (let attempt = 0; attempt < 10; attempt++) {
+        const clash = await client.query(
+          `SELECT id, leader_id FROM teams WHERE hackathon_id = $1 AND name = $2`,
+          [hackathonId, finalTeamName]
+        );
+        if (clash.rows.length === 0) break;
+        if (String(clash.rows[0].leader_id) === String(leader.userId)) break;
+        const tag = (team.unstopTeamId || String(attempt + 2)).slice(-4);
+        finalTeamName = attempt === 0
+          ? `${team.name} (${tag})`.slice(0, 150)
+          : `${team.name} (${tag}-${attempt + 1})`.slice(0, 150);
+      }
+      const teamResult = await client.query(
+        hasUnstopId
+          ? `INSERT INTO teams (hackathon_id, name, leader_id, import_batch_id, unstop_team_id)
+             VALUES ($1, $2, $3, $4, $5)
+             ON CONFLICT (hackathon_id, name) DO NOTHING
+             RETURNING id`
+          : `INSERT INTO teams (hackathon_id, name, leader_id, import_batch_id)
+             VALUES ($1, $2, $3, $4)
+             ON CONFLICT (hackathon_id, name) DO NOTHING
+             RETURNING id`,
+        hasUnstopId
+          ? [hackathonId, finalTeamName, leader.userId, batchId, team.unstopTeamId || null]
+          : [hackathonId, finalTeamName, leader.userId, batchId]
+      );
+      if (teamResult.rows.length > 0) {
+        teamId = teamResult.rows[0].id;
+        teamsCreated += 1;
+      } else {
+        const found = await client.query(
+          `SELECT id FROM teams WHERE hackathon_id = $1 AND name = $2`,
+          [hackathonId, finalTeamName]
+        );
+        teamId = found.rows[0].id;
+      }
+      // Keep in-memory indexes current for later chunks/teams.
+      const created = { id: teamId, name: finalTeamName, leader_id: leader.userId, unstop_team_id: team.unstopTeamId || null };
+      if (team.unstopTeamId) teamByUnstopId.set(String(team.unstopTeamId), created);
+      teamByLeaderId.set(String(leader.userId), created);
+      teamByName.set(finalTeamName.toLowerCase(), created);
     }
     if (finalTeamName !== team.name) {
       for (const cred of credentials) {
@@ -340,25 +484,6 @@ async function runImportBatch(client, hackathon, user, payload, dryRun, generate
           cred.team = finalTeamName;
         }
       }
-    }
-
-    const teamResult = await client.query(
-      `INSERT INTO teams (hackathon_id, name, leader_id, import_batch_id)
-       VALUES ($1, $2, $3, $4)
-       ON CONFLICT (hackathon_id, name) DO NOTHING
-       RETURNING id`,
-      [hackathonId, finalTeamName, leader.userId, batchId]
-    );
-    let teamId;
-    if (teamResult.rows.length > 0) {
-      teamId = teamResult.rows[0].id;
-      teamsCreated += 1;
-    } else {
-      const found = await client.query(
-        `SELECT id FROM teams WHERE hackathon_id = $1 AND name = $2`,
-        [hackathonId, finalTeamName]
-      );
-      teamId = found.rows[0].id;
     }
 
     for (const member of memberIds) {
@@ -392,6 +517,7 @@ async function runImportBatch(client, hackathon, user, payload, dryRun, generate
       batchLabel: payload.batchLabel,
       usersCreated,
       teamsCreated,
+      teamsRenamedApplied,
       participantsAdded,
       membersAdded,
     },
@@ -575,11 +701,22 @@ export function parseUnstopCsv(text, { excludeNames = [], excludeEmails = [] } =
       continue;
     }
     seenEmails.add(email);
-    const teamName = get(row, idx.teamName) || `${name}'s team`;
+    const rawTeamName = get(row, idx.teamName);
+    const teamName = rawTeamName || `${name}'s team`;
     const teamId = get(row, idx.teamId);
     const key = teamId || teamName.toLowerCase();
     if (!teamsByKey.has(key)) {
-      teamsByKey.set(key, { unstopTeamId: teamId, name: teamName, members: [] });
+      teamsByKey.set(key, {
+        unstopTeamId: teamId,
+        name: teamName,
+        nameIsFallback: !rawTeamName,
+        members: [],
+      });
+    } else if (rawTeamName && teamsByKey.get(key).nameIsFallback) {
+      // Later row carries the real name; the blank-fallback
+      // from the first row must not stick.
+      teamsByKey.get(key).name = rawTeamName;
+      teamsByKey.get(key).nameIsFallback = false;
     }
     teamsByKey.get(key).members.push({
       name,
@@ -677,12 +814,14 @@ export async function importHackathonParticipantsCsv(req, res) {
           usersNew: summary.usersNew,
           teamsExisting: summary.teamsExisting,
           teamsNew: summary.teamsNew,
+          teamsRenamed: summary.teamsRenamed,
+          defaultNameTeams: summary.defaultNameTeams,
         },
         errors: parsed.errors,
       });
     }
 
-    const totals = { usersCreated: 0, teamsCreated: 0, participantsAdded: 0, membersAdded: 0, usersExisting: 0, teamsExisting: 0 };
+    const totals = { usersCreated: 0, teamsCreated: 0, teamsRenamedApplied: 0, participantsAdded: 0, membersAdded: 0, usersExisting: 0, teamsExisting: 0 };
     const credentials = [];
     for (let i = 0; i < allTeams.length; i += CSV_CHUNK_TEAMS) {
       const chunk = allTeams.slice(i, i + CSV_CHUNK_TEAMS);
@@ -692,6 +831,7 @@ export async function importHackathonParticipantsCsv(req, res) {
       );
       totals.usersCreated += summary.usersCreated || 0;
       totals.teamsCreated += summary.teamsCreated || 0;
+      totals.teamsRenamedApplied += summary.teamsRenamedApplied || 0;
       totals.participantsAdded += summary.participantsAdded || 0;
       totals.membersAdded += summary.membersAdded || 0;
       totals.usersExisting += summary.usersExisting || 0;
@@ -1039,6 +1179,163 @@ export async function repairMergedTeams(req, res) {
     return res.status(500).json({
       success: false,
       message: "Team repair failed and was rolled back. Nothing was changed.",
+    });
+  } finally {
+    client.release();
+  }
+}
+
+/*
+|--------------------------------------------------------------------------
+| CLEANUP DUPLICATE LEADER TEAMS (rename-sync shells)
+|--------------------------------------------------------------------------
+|
+| POST /api/hackathons/:id/import-participants/cleanup-duplicate-teams
+|   Body: { dryRun: boolean (DEFAULT TRUE), csvText?: string }
+|
+| Before rename sync, a team renamed on Unstop could exist
+| twice in the portal: the old leader-named shell and the
+| correctly-named team, same leader. Dry run (default) only
+| reports the plan. A real run (dryRun:false, organizer word)
+| moves members into the keeper team and deletes shells —
+| but NEVER a shell holding submissions/projects/decisions;
+| those are reported as blocked for manual handling.
+| Keeper = CSV intended name > non-default name > has
+| submissions > most members > oldest.
+*/
+
+export async function cleanupDuplicateLeaderTeams(req, res) {
+  const dryRun = req.body?.dryRun !== false;
+  const csvText = typeof req.body?.csvText === "string" ? req.body.csvText : "";
+  if (csvText.length > MAX_CSV_CHARS) {
+    return res.status(400).json({ success: false, message: "CSV file too large (max 5 MB)." });
+  }
+  // Intended team name per leader email, from the latest CSV.
+  const intendedByLeaderEmail = new Map();
+  if (csvText) {
+    try {
+      const parsed = parseUnstopCsv(csvText, {});
+      for (const team of parsed.teams) {
+        const leader = team.members.find((m) => m.role === "LEADER") || team.members[0];
+        if (leader) intendedByLeaderEmail.set(leader.email, team.name);
+      }
+    } catch (e) {
+      return res.status(400).json({ success: false, message: e.message });
+    }
+  }
+
+  const client = await pool.connect();
+  try {
+    const hackathon = await loadOwnedHackathon(client, req, res);
+    if (!hackathon) return;
+
+    const teamsResult = await client.query(
+      `SELECT t.id, t.name, t.leader_id, t.created_at,
+              u.name AS leader_name, u.email AS leader_email,
+              (SELECT COUNT(*)::int FROM team_members tm WHERE tm.team_id = t.id) AS member_count,
+              (SELECT COUNT(*)::int FROM round1_submissions s WHERE s.team_id = t.id)
+              + (SELECT COUNT(*)::int FROM round2_submissions s WHERE s.team_id = t.id)
+              + (SELECT COUNT(*)::int FROM round3_submissions s WHERE s.team_id = t.id)
+              + (SELECT COUNT(*)::int FROM projects p WHERE p.team_id = t.id)
+              + (SELECT COUNT(*)::int FROM round1_decisions d WHERE d.team_id = t.id)
+                AS work_count
+       FROM teams t JOIN users u ON u.id = t.leader_id
+       WHERE t.hackathon_id = $1
+       ORDER BY t.created_at ASC`,
+      [hackathon.id]
+    );
+
+    const byLeader = new Map();
+    for (const team of teamsResult.rows) {
+      const key = String(team.leader_id);
+      if (!byLeader.has(key)) byLeader.set(key, []);
+      byLeader.get(key).push(team);
+    }
+
+    const isDefaultName = (team) => {
+      const key = team.name.toLowerCase();
+      return (
+        key === (team.leader_name || "").toLowerCase() ||
+        key === (team.leader_email || "").split("@")[0].toLowerCase()
+      );
+    };
+
+    const plan = [];
+    for (const group of byLeader.values()) {
+      if (group.length < 2) continue;
+      const intended = intendedByLeaderEmail.get(
+        (group[0].leader_email || "").toLowerCase()
+      );
+      const keeper = [...group].sort((a, b) => {
+        const score = (t) =>
+          (intended && t.name.toLowerCase() === intended.toLowerCase() ? 8 : 0) +
+          (!isDefaultName(t) ? 4 : 0) +
+          (t.work_count > 0 ? 2 : 0) +
+          Math.min(t.member_count, 1);
+        return score(b) - score(a) || new Date(a.created_at) - new Date(b.created_at);
+      })[0];
+      for (const shell of group) {
+        if (shell.id === keeper.id) continue;
+        plan.push({
+          leader: group[0].leader_name,
+          leaderEmail: group[0].leader_email,
+          keepTeam: keeper.name,
+          keepTeamId: keeper.id,
+          removeTeam: shell.name,
+          removeTeamId: shell.id,
+          membersToMove: shell.member_count,
+          blocked: shell.work_count > 0,
+          blockedReason: shell.work_count > 0
+            ? "shell holds submissions/projects/decisions — manual handling"
+            : null,
+        });
+      }
+    }
+
+    const summary = {
+      dryRun,
+      hackathon: hackathon.title,
+      duplicateGroups: new Set(plan.map((p) => p.leaderEmail)).size,
+      shellsFound: plan.length,
+      shellsRemovable: plan.filter((p) => !p.blocked).length,
+      shellsBlocked: plan.filter((p) => p.blocked).length,
+      plan: plan.map(({ keepTeamId, removeTeamId, ...rest }) => rest),
+    };
+    if (dryRun) return res.json({ success: true, summary });
+
+    await client.query("BEGIN");
+    let membersMoved = 0;
+    let shellsRemoved = 0;
+    for (const step of plan) {
+      if (step.blocked) continue;
+      const moved = await client.query(
+        `INSERT INTO team_members (team_id, user_id, role)
+         SELECT $1, user_id, role FROM team_members WHERE team_id = $2
+         ON CONFLICT (team_id, user_id) DO NOTHING
+         RETURNING id`,
+        [step.keepTeamId, step.removeTeamId]
+      );
+      membersMoved += moved.rows.length;
+      await client.query(`DELETE FROM team_members WHERE team_id = $1`, [step.removeTeamId]);
+      const removed = await client.query(
+        `DELETE FROM teams WHERE id = $1 AND hackathon_id = $2 RETURNING id`,
+        [step.removeTeamId, hackathon.id]
+      );
+      shellsRemoved += removed.rows.length;
+    }
+    await client.query("COMMIT");
+
+    return res.json({
+      success: true,
+      summary: { ...summary, membersMoved, shellsRemoved },
+      message: `Cleanup complete: ${shellsRemoved} duplicate shell teams removed, ${membersMoved} members moved into keeper teams. Blocked shells untouched.`,
+    });
+  } catch (error) {
+    try { await client.query("ROLLBACK"); } catch { /* no txn */ }
+    console.error("cleanupDuplicateLeaderTeams error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Duplicate-team cleanup failed and was rolled back. Nothing was changed.",
     });
   } finally {
     client.release();
