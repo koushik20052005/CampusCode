@@ -12,15 +12,11 @@ const GEMINI_API_BASE =
 const DEFAULT_MODEL =
   process.env.GEMINI_MODEL || "gemini-3.5-flash";
 
-const GEMINI_MODELS = [
-  DEFAULT_MODEL,
-  "gemini-3.6-flash",
-  "gemini-3.7-flash",
-];
-
-const MAX_RETRIES_PER_MODEL = 2;
-
-const RETRY_DELAYS = [2000, 5000];
+// Fix 7: single model, single attempt, fail fast to local result.
+const GEMINI_MODELS = [DEFAULT_MODEL];
+const MAX_RETRIES_PER_MODEL = 0;
+const RETRY_DELAYS = [];
+const REQUEST_TIMEOUT_MS = 8000;
 
 /* =========================================================
    WAIT
@@ -140,7 +136,7 @@ IMPORTANT:
 - Focus on the project idea, not the student's personal characteristics.
 - Do not invent technologies or features as if they already exist.
 - Clearly distinguish between the student's current idea and your suggestions.
-- Return ONLY valid JSON.
+- Return ONLY valid JSON. Keep every string under 20 words, summary under 35 words. Exactly 2 items per array.
 - Do not use Markdown.
 - Do not wrap the JSON in code fences.
 
@@ -183,21 +179,9 @@ Return exactly this JSON structure:
 {
   "summary": "Short overall analysis.",
   "similarity_explanation": "Explain why the idea is or is not similar to the reference result.",
-  "unique_points": [
-    "Unique or potentially differentiated point 1",
-    "Unique or potentially differentiated point 2",
-    "Unique or potentially differentiated point 3"
-  ],
-  "improvement_suggestions": [
-    "Concrete improvement 1",
-    "Concrete improvement 2",
-    "Concrete improvement 3"
-  ],
-  "feature_suggestions": [
-    "Useful feature 1",
-    "Useful feature 2",
-    "Useful feature 3"
-  ],
+  "unique_points": ["Point 1", "Point 2"],
+  "improvement_suggestions": ["Improvement 1", "Improvement 2"],
+  "feature_suggestions": ["Feature 1", "Feature 2"],
   "differentiation_strategy": "Explain how the student can make the idea more distinctive.",
   "ai_verdict": "DISTINCT",
   "confidence": 80
@@ -247,6 +231,7 @@ async function callGeminiModel(prompt, model) {
         `${GEMINI_API_BASE}/models/${model}:generateContent?key=${apiKey}`,
         {
           method: "POST",
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
 
           headers: {
             "Content-Type": "application/json",
@@ -260,6 +245,10 @@ async function callGeminiModel(prompt, model) {
             ],
 
             generationConfig: {
+              // Fix 2: no thinking, capped output = much faster.
+              thinkingConfig: { thinkingBudget: 0 },
+              maxOutputTokens: 600,
+              temperature: 0.4,
               responseMimeType: "application/json",
 
               responseSchema: {

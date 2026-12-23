@@ -26,6 +26,7 @@ const DATA_FILE = path.join(
 ========================================================= */
 
 let projectsCache = null;
+let projectIndexCache = null; // precomputed tokens/tf/set/magnitude + inverted index
 
 /* =========================================================
    LOAD DATASET
@@ -51,8 +52,27 @@ function loadProjects() {
   projectsCache =
     JSON.parse(rawData);
 
+  // Fix 6: tokenize once at load, not per request.
+  const entries = projectsCache.map((project) => {
+    const tokens = tokenize(
+      `${project.title} ${project.description} ${project.category}`
+    );
+    const tf = termFrequency(tokens);
+    let magnitude = 0;
+    for (const v of Object.values(tf)) magnitude += v * v;
+    return { project, tokens, tf, set: new Set(tokens), magnitude: Math.sqrt(magnitude) };
+  });
+  const inverted = new Map();
+  entries.forEach((entry, i) => {
+    for (const token of entry.set) {
+      if (!inverted.has(token)) inverted.set(token, []);
+      inverted.get(token).push(i);
+    }
+  });
+  projectIndexCache = { entries, inverted };
+
   console.log(
-    `IdeaCheck: loaded ${projectsCache.length} projects`
+    `IdeaCheck: loaded ${projectsCache.length} projects (index precomputed)`
   );
 
   return projectsCache;
@@ -275,55 +295,37 @@ function calculateSimilarity(
    FIND BEST MATCH
 ========================================================= */
 
-function findBestMatch(
-  description
-) {
-  const projects =
-    loadProjects();
-
-  const userTokens =
-    tokenize(description);
-
-  if (
-    userTokens.length < 3
-  ) {
-    return null;
+function findBestMatch(description) {
+  loadProjects();
+  const userTokens = tokenize(description);
+  if (userTokens.length < 3) return null;
+  const userTf = termFrequency(userTokens);
+  const userSet = new Set(userTokens);
+  let userMag = 0;
+  for (const v of Object.values(userTf)) userMag += v * v;
+  userMag = Math.sqrt(userMag);
+  // Only score projects sharing at least one token.
+  const candidateIdx = new Set();
+  for (const token of userSet) {
+    for (const i of projectIndexCache.inverted.get(token) || []) candidateIdx.add(i);
   }
-
   let bestMatch = null;
   let bestScore = 0;
-
-  for (const project of projects) {
-    const projectText =
-      `${project.title} ${project.description} ${project.category}`;
-
-    const projectTokens =
-      tokenize(projectText);
-
-    const similarity =
-      calculateSimilarity(
-        userTokens,
-        projectTokens
-      );
-
-    if (
-      similarity >
-      bestScore
-    ) {
-      bestScore =
-        similarity;
-
-      bestMatch = {
-        ...project,
-
-        similarity_score:
-          Math.round(
-            similarity
-          ),
-      };
+  for (const i of candidateIdx) {
+    const entry = projectIndexCache.entries[i];
+    let dot = 0, matches = 0;
+    for (const token of userSet) {
+      const b = entry.tf[token];
+      if (b) { dot += userTf[token] * b; matches++; }
+    }
+    const cosine = userMag && entry.magnitude ? dot / (userMag * entry.magnitude) : 0;
+    const overlap = matches / Math.max(userSet.size, entry.set.size);
+    const similarity = Math.min(100, Math.round((cosine * 70 + overlap * 30) * 100) / 100);
+    if (similarity > bestScore) {
+      bestScore = similarity;
+      bestMatch = { ...entry.project, similarity_score: Math.round(similarity) };
     }
   }
-
   return bestMatch;
 }
 
@@ -626,6 +628,7 @@ export const checkIdea =
     try {
       const {
         project_description,
+        local_only,
       } = req.body;
 
       /* =====================================================
@@ -712,7 +715,10 @@ export const checkIdea =
 
       let aiAnalysis = null;
 
-      try {
+      if (local_only) {
+        // Instant local result; frontend fetches AI via /check/ai after.
+        aiAnalysis = { available: false, pending: true, message: "AI explanation loading.", model_name: null };
+      } else try {
         aiAnalysis =
           await analyzeIdeaWithGemini({
             idea: description,
@@ -847,6 +853,35 @@ export const checkIdea =
       });
     }
   };
+
+/* AI-only follow-up: local result already shown to student. */
+export const checkIdeaAi = async (req, res) => {
+  try {
+    const description = String(req.body?.project_description || "").trim();
+    if (description.length < 10 || description.length > 5000) {
+      return res.status(400).json({ success: false, message: "project_description is required (10-5000 chars)." });
+    }
+    const bestMatch = findBestMatch(description);
+    const similarityScore = bestMatch?.similarity_score || 0;
+    try {
+      const aiAnalysis = await analyzeIdeaWithGemini({
+        idea: description, matchedProject: bestMatch,
+        similarityScore, similarProjectFound: similarityScore >= 70,
+      });
+      return res.json({ success: true, ai_analysis: aiAnalysis });
+    } catch (aiError) {
+      console.error("IDEACHECK GEMINI ANALYSIS ERROR:", aiError.message);
+      return res.json({ success: true, ai_analysis: {
+        available: false,
+        message: "AI explanation is temporarily unavailable. The similarity analysis is still available.",
+        model_name: null,
+      }});
+    }
+  } catch (error) {
+    console.error("IdeaCheck AI error:", error);
+    return res.status(500).json({ success: false, message: "IdeaCheck AI failed." });
+  }
+};
 
 /* =========================================================
    DATASET INFO

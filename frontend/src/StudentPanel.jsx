@@ -3747,6 +3747,7 @@ function IdeaCheckAIPage() {
   const [idea, setIdea] = useState("");
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
   const [error, setError] = useState("");
 
   const analyzeIdea = async () => {
@@ -3757,14 +3758,27 @@ function IdeaCheckAIPage() {
     }
     setLoading(true); setError(""); setResult(null);
     try {
+      // Instant local result first, AI explanation fills in after.
       const response = await apiFetch("/ideacheck/check", {
         method: "POST",
-        body: JSON.stringify({ project_description: description }),
+        body: JSON.stringify({ project_description: description, local_only: true }),
       });
       setResult(response);
+      setLoading(false);
+      setAiLoading(true);
+      try {
+        const aiResponse = await apiFetch("/ideacheck/check/ai", {
+          method: "POST",
+          body: JSON.stringify({ project_description: description }),
+        });
+        setResult((current) => current ? { ...current, ai_analysis: aiResponse.ai_analysis } : current);
+      } catch {
+        setResult((current) => current ? { ...current, ai_analysis: { available: false, message: "AI explanation is temporarily unavailable. The similarity analysis is still available." } } : current);
+      } finally { setAiLoading(false); }
     } catch (err) {
       setError(err.message);
-    } finally { setLoading(false); }
+      setLoading(false);
+    }
   };
 
   const similarity = result?.similarity_check || {};
@@ -3798,8 +3812,8 @@ function IdeaCheckAIPage() {
           />
           <div className="ideacheck-input-footer">
             <span>{idea.length} / 5000</span>
-            <button type="button" className="student-primary-btn ideacheck-analyze-btn" onClick={analyzeIdea} disabled={loading || idea.trim().length < 10}>
-              {loading ? "ANALYZING WITH AI..." : "CHECK IDEA WITH AI ↗"}
+            <button type="button" className="student-primary-btn ideacheck-analyze-btn" onClick={analyzeIdea} disabled={loading || aiLoading || idea.trim().length < 10}>
+              {loading ? "CHECKING..." : aiLoading ? "AI EXPLANATION LOADING..." : "CHECK IDEA WITH AI ↗"}
             </button>
           </div>
           {error && <div className="student-inline-error">{error}</div>}
@@ -3826,7 +3840,7 @@ function IdeaCheckAIPage() {
 
           <div className="ideacheck-score-grid">
             <div className="ideacheck-score-card main"><span>SIMILARITY</span><strong>{similarityScore}%</strong><small>{similarity.status === "SIMILAR_FOUND" ? "Similar project found" : "No similar project found"}</small></div>
-            <div className="ideacheck-score-card"><span>AI CONFIDENCE</span><strong>{aiAvailable ? `${confidence}%` : "—"}</strong><small>{aiAvailable ? value(ai.model_name, "Gemini") : "AI temporarily unavailable"}</small></div>
+            <div className="ideacheck-score-card"><span>AI CONFIDENCE</span><strong>{aiAvailable ? `${confidence}%` : "—"}</strong><small>{aiAvailable ? value(ai.model_name, "Gemini") : aiLoading ? "AI loading..." : "AI temporarily unavailable"}</small></div>
             <div className="ideacheck-score-card"><span>IDEA SCORE</span><strong>{value(evaluation.overall, "—")}</strong><small>{value(evaluation.verdict, "Evaluation")}</small></div>
           </div>
 
@@ -3848,7 +3862,7 @@ function IdeaCheckAIPage() {
               </div>
             </>
           ) : (
-            <div className="ideacheck-ai-unavailable"><strong>AI EXPLANATION TEMPORARILY UNAVAILABLE</strong><span>{value(ai.message, "The dataset similarity result is still available. Try again in a moment.")}</span></div>
+            <div className="ideacheck-ai-unavailable"><strong>{aiLoading || ai.pending ? "AI EXPLANATION LOADING..." : "AI EXPLANATION TEMPORARILY UNAVAILABLE"}</strong><span>{aiLoading || ai.pending ? "Your similarity result above is ready. Gemini explanation will appear here in a few seconds." : value(ai.message, "The dataset similarity result is still available. Try again in a moment.")}</span></div>
           )}
 
           <div className="ideacheck-evaluation-card">

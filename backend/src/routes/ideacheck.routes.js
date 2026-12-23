@@ -2,6 +2,7 @@ import express from "express";
 
 import {
   checkIdea,
+  checkIdeaAi,
   getIdeaCheckStats,
 } from "../controllers/ideacheck.controller.js";
 
@@ -17,6 +18,8 @@ router.post(
   requireAuth,
   checkIdea
 );
+
+router.post("/check/ai", requireAuth, checkIdeaAi);
 
 /*
   Dataset statistics
