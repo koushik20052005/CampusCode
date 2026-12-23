@@ -112,7 +112,12 @@ const cleanPayload = (body, maxTeams = MAX_TEAMS_PER_REQUEST) => {
       };
     });
     // Exactly one leader: promote first member if none marked.
-    if (!members.some((m) => m.role === "LEADER")) {
+    // This happens when the CSV leader was excluded (cancelled)
+    // — flag it: a promoted leader must match the team's
+    // existing portal team by member overlap, not create a
+    // second split team (the Shubodayam bug, 23 Dec 2026).
+    const leaderPromoted = !members.some((m) => m.role === "LEADER");
+    if (leaderPromoted) {
       members[0].role = "LEADER";
     }
     // Unstop defaults Team Name to the leader's name (or email
@@ -123,7 +128,7 @@ const cleanPayload = (body, maxTeams = MAX_TEAMS_PER_REQUEST) => {
     const nameIsDefault =
       nameKey === leaderMember.name.toLowerCase() ||
       nameKey === leaderMember.email.split("@")[0].toLowerCase();
-    return { unstopTeamId, name, members, nameIsDefault };
+    return { unstopTeamId, name, members, nameIsDefault, leaderPromoted };
   });
 
   // Deterministic de-duplication of team names within payload:
@@ -212,6 +217,55 @@ async function runImportBatch(client, hackathon, user, payload, dryRun, generate
   const teamByName = new Map(
     existingTeams.rows.map((t) => [t.name.toLowerCase(), t])
   );
+  // Member-overlap index: which portal team(s) each incoming
+  // student already sits in for this event. A team whose
+  // leader was excluded/cancelled re-imports under a promoted
+  // member with a new name — name/leader matching misses it
+  // and creates a split duplicate (Shubodayam, 23 Dec 2026).
+  // Overlap matching catches it: same students = same team.
+  const existingUserIds = existingUsers.rows.map((u) => u.id);
+  const membershipRows = existingUserIds.length
+    ? (await client.query(
+        `SELECT tm.team_id, tm.user_id FROM team_members tm
+         JOIN teams t ON t.id = tm.team_id
+         WHERE t.hackathon_id = $1 AND tm.user_id = ANY($2)`,
+        [hackathonId, existingUserIds]
+      )).rows
+    : [];
+  const teamsOfUser = new Map();
+  for (const row of membershipRows) {
+    const key = String(row.user_id);
+    if (!teamsOfUser.has(key)) teamsOfUser.set(key, new Set());
+    teamsOfUser.get(key).add(String(row.team_id));
+  }
+  const teamById = new Map(existingTeams.rows.map((t) => [String(t.id), t]));
+  const matchByMemberOverlap = (team) => {
+    const overlap = new Map(); // teamId -> shared member count
+    for (const member of team.members) {
+      const user = existingByEmail.get(member.email);
+      if (!user) continue;
+      for (const teamId of teamsOfUser.get(String(user.id)) || []) {
+        overlap.set(teamId, (overlap.get(teamId) || 0) + 1);
+      }
+    }
+    if (overlap.size === 0) return null;
+    const [bestId, bestCount] = [...overlap.entries()].sort(
+      (a, b) => b[1] - a[1]
+    )[0];
+    const leaderMember = team.members.find((m) => m.role === "LEADER");
+    const leaderUser = leaderMember
+      ? existingByEmail.get(leaderMember.email)
+      : null;
+    const leaderInBest =
+      leaderUser &&
+      (teamsOfUser.get(String(leaderUser.id)) || new Set()).has(bestId);
+    // Trust overlap when it is unambiguous: 2+ shared members,
+    // or the (possibly promoted) leader already sits in that
+    // team. A single shared member who switched teams must not
+    // drag the whole incoming team into their old team.
+    if (bestCount >= 2 || leaderInBest) return teamById.get(bestId) || null;
+    return null;
+  };
   // Match an incoming team to a portal team: stable Unstop id
   // first, then the leader (catches pre-047 imports whose name
   // was the leader default), then exact name.
@@ -239,6 +293,10 @@ async function runImportBatch(client, hackathon, user, payload, dryRun, generate
       }
       return byLeader;
     }
+    // Split-team guard: same students already in a portal team
+    // (leader excluded/promoted, team renamed) = same team.
+    const byOverlap = matchByMemberOverlap(team);
+    if (byOverlap) return byOverlap;
     return teamByName.get(team.name.toLowerCase()) || null;
   };
   const matchedTeams = payload.teams.map((t) => matchExistingTeam(t));
@@ -291,6 +349,7 @@ async function runImportBatch(client, hackathon, user, payload, dryRun, generate
   let teamsRenamedApplied = 0;
   let participantsAdded = 0;
   let membersAdded = 0;
+  let splitMembershipsRemoved = 0;
 
   for (const team of payload.teams) {
     const memberIds = [];
@@ -506,6 +565,37 @@ async function runImportBatch(client, hackathon, user, payload, dryRun, generate
       );
       if (teamMember.rows.length > 0) membersAdded += 1;
     }
+
+    // One team per student per event: importing a student into
+    // this team removes their seat in any other team of the
+    // same hackathon (split-team leftovers). Without this a
+    // student sits in two teams and each view shows half the
+    // team — the exact Shubodayam complaint.
+    const memberUserIds = memberIds.map((m) => m.userId);
+    const removed = await client.query(
+      `DELETE FROM team_members tm
+       USING teams t
+       WHERE tm.team_id = t.id
+         AND t.hackathon_id = $1
+         AND tm.team_id <> $2
+         AND tm.user_id = ANY($3)
+       RETURNING tm.id`,
+      [hackathonId, teamId, memberUserIds]
+    );
+    splitMembershipsRemoved += removed.rows.length;
+    // Shells emptied by the move are deleted (never a team
+    // holding submissions/projects — those stay for review).
+    await client.query(
+      `DELETE FROM teams t
+       WHERE t.hackathon_id = $1
+         AND t.id <> $2
+         AND NOT EXISTS (SELECT 1 FROM team_members tm WHERE tm.team_id = t.id)
+         AND NOT EXISTS (SELECT 1 FROM round1_submissions s WHERE s.team_id = t.id)
+         AND NOT EXISTS (SELECT 1 FROM round2_submissions s WHERE s.team_id = t.id)
+         AND NOT EXISTS (SELECT 1 FROM round3_submissions s WHERE s.team_id = t.id)
+         AND NOT EXISTS (SELECT 1 FROM projects p WHERE p.team_id = t.id)`,
+      [hackathonId, teamId]
+    );
   }
 
   await client.query("COMMIT");
@@ -520,6 +610,7 @@ async function runImportBatch(client, hackathon, user, payload, dryRun, generate
       teamsRenamedApplied,
       participantsAdded,
       membersAdded,
+      splitMembershipsRemoved,
     },
     // Returned once for the credential mail. Never logged.
     credentials,
@@ -1195,7 +1286,11 @@ export async function repairMergedTeams(req, res) {
 |
 | Before rename sync, a team renamed on Unstop could exist
 | twice in the portal: the old leader-named shell and the
-| correctly-named team, same leader. Dry run (default) only
+| correctly-named team. Split teams can have DIFFERENT
+| leaders (cancelled leader excluded in a delta import, a
+| member promoted — Shubodayam, 23 Dec 2026), so duplicates
+| are found by union-find over shared members OR same leader,
+| not leader alone. Dry run (default) only
 | reports the plan. A real run (dryRun:false, organizer word)
 | moves members into the keeper team and deletes shells —
 | but NEVER a shell holding submissions/projects/decisions;
@@ -1210,14 +1305,17 @@ export async function cleanupDuplicateLeaderTeams(req, res) {
   if (csvText.length > MAX_CSV_CHARS) {
     return res.status(400).json({ success: false, message: "CSV file too large (max 5 MB)." });
   }
-  // Intended team name per leader email, from the latest CSV.
-  const intendedByLeaderEmail = new Map();
+  // Intended team name per member email, from the latest CSV
+  // (any member, not just leader — the CSV leader may be the
+  // cancelled/excluded student who caused the split).
+  const intendedByMemberEmail = new Map();
   if (csvText) {
     try {
       const parsed = parseUnstopCsv(csvText, {});
       for (const team of parsed.teams) {
-        const leader = team.members.find((m) => m.role === "LEADER") || team.members[0];
-        if (leader) intendedByLeaderEmail.set(leader.email, team.name);
+        for (const member of team.members) {
+          intendedByMemberEmail.set(member.email, team.name);
+        }
       }
     } catch (e) {
       return res.status(400).json({ success: false, message: e.message });
@@ -1245,11 +1343,52 @@ export async function cleanupDuplicateLeaderTeams(req, res) {
       [hackathon.id]
     );
 
-    const byLeader = new Map();
+    // Union-find: two portal teams are the same intended team
+    // when they share a member or a leader.
+    const memberRows = (await client.query(
+      `SELECT tm.team_id, tm.user_id, tm.role, u.name, u.email
+       FROM team_members tm
+       JOIN teams t ON t.id = tm.team_id
+       JOIN users u ON u.id = tm.user_id
+       WHERE t.hackathon_id = $1`,
+      [hackathon.id]
+    )).rows;
+    const membersByTeam = new Map();
+    for (const row of memberRows) {
+      const key = String(row.team_id);
+      if (!membersByTeam.has(key)) membersByTeam.set(key, []);
+      membersByTeam.get(key).push(row);
+    }
+    const parent = new Map(teamsResult.rows.map((t) => [String(t.id), String(t.id)]));
+    const find = (x) => {
+      while (parent.get(x) !== x) {
+        parent.set(x, parent.get(parent.get(x)));
+        x = parent.get(x);
+      }
+      return x;
+    };
+    const union = (a, b) => {
+      const ra = find(String(a));
+      const rb = find(String(b));
+      if (ra !== rb) parent.set(ra, rb);
+    };
+    const firstTeamOfUser = new Map();
+    for (const row of memberRows) {
+      const userKey = String(row.user_id);
+      if (firstTeamOfUser.has(userKey)) union(firstTeamOfUser.get(userKey), row.team_id);
+      else firstTeamOfUser.set(userKey, String(row.team_id));
+    }
+    const firstTeamOfLeader = new Map();
     for (const team of teamsResult.rows) {
-      const key = String(team.leader_id);
-      if (!byLeader.has(key)) byLeader.set(key, []);
-      byLeader.get(key).push(team);
+      const leaderKey = String(team.leader_id);
+      if (firstTeamOfLeader.has(leaderKey)) union(firstTeamOfLeader.get(leaderKey), team.id);
+      else firstTeamOfLeader.set(leaderKey, String(team.id));
+    }
+    const groups = new Map();
+    for (const team of teamsResult.rows) {
+      const root = find(String(team.id));
+      if (!groups.has(root)) groups.set(root, []);
+      groups.get(root).push(team);
     }
 
     const isDefaultName = (team) => {
@@ -1261,11 +1400,14 @@ export async function cleanupDuplicateLeaderTeams(req, res) {
     };
 
     const plan = [];
-    for (const group of byLeader.values()) {
+    for (const group of groups.values()) {
       if (group.length < 2) continue;
-      const intended = intendedByLeaderEmail.get(
-        (group[0].leader_email || "").toLowerCase()
+      const groupMembers = group.flatMap(
+        (t) => membersByTeam.get(String(t.id)) || []
       );
+      const intended = groupMembers
+        .map((m) => intendedByMemberEmail.get((m.email || "").toLowerCase()))
+        .find(Boolean);
       const keeper = [...group].sort((a, b) => {
         const score = (t) =>
           (intended && t.name.toLowerCase() === intended.toLowerCase() ? 8 : 0) +
@@ -1277,12 +1419,19 @@ export async function cleanupDuplicateLeaderTeams(req, res) {
       for (const shell of group) {
         if (shell.id === keeper.id) continue;
         plan.push({
-          leader: group[0].leader_name,
-          leaderEmail: group[0].leader_email,
+          leader: keeper.leader_name,
+          leaderEmail: keeper.leader_email,
           keepTeam: keeper.name,
           keepTeamId: keeper.id,
           removeTeam: shell.name,
           removeTeamId: shell.id,
+          sharedMembers: [...new Set(
+            groupMembers
+              .filter((m) =>
+                groupMembers.filter((o) => String(o.user_id) === String(m.user_id)).length > 1
+              )
+              .map((m) => m.name)
+          )],
           membersToMove: shell.member_count,
           blocked: shell.work_count > 0,
           blockedReason: shell.work_count > 0
@@ -1308,9 +1457,11 @@ export async function cleanupDuplicateLeaderTeams(req, res) {
     let shellsRemoved = 0;
     for (const step of plan) {
       if (step.blocked) continue;
+      // Moved members join as MEMBER — the keeper's leader
+      // stays the single leader (split shells each had one).
       const moved = await client.query(
         `INSERT INTO team_members (team_id, user_id, role)
-         SELECT $1, user_id, role FROM team_members WHERE team_id = $2
+         SELECT $1, user_id, 'MEMBER' FROM team_members WHERE team_id = $2
          ON CONFLICT (team_id, user_id) DO NOTHING
          RETURNING id`,
         [step.keepTeamId, step.removeTeamId]
