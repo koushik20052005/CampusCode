@@ -71,7 +71,9 @@ export async function createTeam(req, res) {
         max_teams,
         publication_status,
         registration_deadline,
-        start_date
+        start_date,
+        current_round,
+        end_date
       FROM hackathons
       WHERE id = $1
       LIMIT 1
@@ -111,7 +113,11 @@ export async function createTeam(req, res) {
           "Teams can only be created for published hackathons",
       });
     }
+const eventEnded =
+  Number(hackathon.current_round || 0) >= 4 ||
+  (hackathon.end_date && new Date() > new Date(hackathon.end_date));
 if (
+  eventEnded ||
   !["OPEN", "LIVE"].includes(hackathon.status)
 ) {
   return res.status(400).json({

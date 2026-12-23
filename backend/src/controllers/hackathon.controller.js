@@ -720,7 +720,9 @@ export async function createTeam(req, res) {
         title,
         status,
         publication_status,
-        max_teams
+        max_teams,
+        current_round,
+        end_date
       FROM hackathons
       WHERE id = $1
       FOR UPDATE
@@ -748,8 +750,12 @@ export async function createTeam(req, res) {
       });
     }
 
-    // v6.8 fix: see above — LIVE hackathons must accept joins too.
-    if (!["OPEN", "LIVE"].includes(hackathon.status)) {
+    // Closed/completed events are read-only even if status was
+    // never flipped: current_round 4 = completed, past end_date = over.
+    const eventEnded =
+      Number(hackathon.current_round || 0) >= 4 ||
+      (hackathon.end_date && new Date() > new Date(hackathon.end_date));
+    if (eventEnded || !["OPEN", "LIVE"].includes(hackathon.status)) {
       await client.query("ROLLBACK");
 
       return res.status(400).json({

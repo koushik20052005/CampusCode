@@ -1009,7 +1009,11 @@ function RegistrationDetail({ registration, onBack, bare, onGoToRounds, onGoToTe
   // v6.57 — a closed event never shows a live round: the flow
   // tracker and pipeline render its rounds completed.
   const eventStatus = String(registration?.hackathon?.status || registration?.hackathon_status || "").toUpperCase();
-  const eventCompleted = ["COMPLETED", "COMPLETE", "FINISHED", "CLOSED", "ARCHIVED"].includes(eventStatus);
+  const eventCompleted = ["COMPLETED", "COMPLETE", "FINISHED", "CLOSED", "ARCHIVED"].includes(eventStatus) ||
+    Number(registration?.hackathon?.current_round ?? registration?.current_round) >= 4 ||
+    registration?.hackathon?.completed === true ||
+    Boolean((registration?.hackathon?.end_date || registration?.end_date) &&
+      new Date() > new Date(registration?.hackathon?.end_date || registration?.end_date));
   const isSoloEvent = Number(registration?.max_team_size ?? registration?.hackathon?.max_team_size) === 1;
   const [rounds, setRounds] = useState([]);
   const [team, setTeam] = useState(null);
@@ -3221,7 +3225,13 @@ function StudentMyTeamPage({ lockedHackathonId, onGoToHackMate }) {
 
   const isHackathonCompleted = (item) => {
     const status = getHackathonStatus(item);
-    return ["COMPLETED", "COMPLETE", "FINISHED", "CLOSED", "ARCHIVED"].includes(status);
+    if (["COMPLETED", "COMPLETE", "FINISHED", "CLOSED", "ARCHIVED"].includes(status)) return true;
+    // Completed events whose status was never flipped (e.g. FirstCommit):
+    // current_round 4 / completed flag / past end_date all mean closed.
+    if (Number(item?.hackathon?.current_round ?? item?.current_round) >= 4) return true;
+    if (item?.hackathon?.completed === true || item?.completed === true) return true;
+    const end = item?.hackathon?.end_date || item?.end_date;
+    return Boolean(end && new Date() > new Date(end));
   };
 
   const leaderId = String(team?.leader_id || team?.leader?.id || "");
