@@ -1748,6 +1748,54 @@ body,
   font-weight: 900 !important;
 }
 
+/* Organizer delete team (cancelled/split shells) */
+.organizer-page .organizer-team-delete {
+  margin-top: 18px !important;
+  padding-top: 16px !important;
+  border-top: 1px solid #f0e2e2 !important;
+}
+.organizer-page .organizer-team-delete p {
+  margin: 0 0 12px !important;
+  color: #7a2e2e !important;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+}
+.organizer-page .organizer-team-delete-actions {
+  display: flex !important;
+  gap: 8px !important;
+  justify-content: flex-end !important;
+  flex-wrap: wrap !important;
+}
+.organizer-page .organizer-team-delete-btn,
+.organizer-page .organizer-team-delete-cancel,
+.organizer-page .organizer-team-delete-confirm {
+  padding: 9px 16px !important;
+  border-radius: 10px !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  cursor: pointer !important;
+}
+.organizer-page .organizer-team-delete-btn {
+  border: 1px solid #f0c9c9 !important;
+  background: #fff7f7 !important;
+  color: #b42318 !important;
+}
+.organizer-page .organizer-team-delete-cancel {
+  border: 1px solid #e7e2ef !important;
+  background: #ffffff !important;
+  color: #17152b !important;
+}
+.organizer-page .organizer-team-delete-confirm {
+  border: 1px solid #b42318 !important;
+  background: #b42318 !important;
+  color: #ffffff !important;
+}
+.organizer-page .organizer-team-delete-confirm:disabled,
+.organizer-page .organizer-team-delete-cancel:disabled {
+  opacity: .55 !important;
+  cursor: default !important;
+}
+
 /* ---------- RuleBot: proper response box ---------- */
 .organizer-page .rulebot-grid {
   gap: 16px !important;

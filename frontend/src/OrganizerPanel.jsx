@@ -3372,6 +3372,9 @@ function Teams({ hackathon, hackathons, selectedId, setSelectedId }) {
   const [teamLoading, setTeamLoading] = useState(false);
   const [teamError, setTeamError] = useState("");
   const [query, setQuery] = useState("");
+  const [confirmDeleteTeam, setConfirmDeleteTeam] = useState(false);
+  const [deletingTeam, setDeletingTeam] = useState(false);
+  const [deleteMsg, setDeleteMsg] = useState("");
 
   const q = query.trim().toLowerCase();
   const filtered = q
@@ -3411,6 +3414,7 @@ function Teams({ hackathon, hackathons, selectedId, setSelectedId }) {
     setSelectedTeam(team);
     setTeamLoading(true);
     setTeamError("");
+    setConfirmDeleteTeam(false);
 
     try {
       const data = await apiFetch(`/teams/${teamId}`);
@@ -3423,9 +3427,42 @@ function Teams({ hackathon, hackathons, selectedId, setSelectedId }) {
   };
 
   const closeTeam = () => {
-    if (!teamLoading) {
+    if (!teamLoading && !deletingTeam) {
       setSelectedTeam(null);
       setTeamError("");
+      setConfirmDeleteTeam(false);
+    }
+  };
+
+  /* Inline two-step confirm — window.confirm can be suppressed. */
+  const deleteSelectedTeam = async () => {
+    const teamId = selectedTeam?.id || selectedTeam?.team_id;
+    if (!teamId || !hackathon?.id || deletingTeam) return;
+    if (!confirmDeleteTeam) {
+      setConfirmDeleteTeam(true);
+      return;
+    }
+    setDeletingTeam(true);
+    setTeamError("");
+    try {
+      const data = await apiFetch(
+        `/hackathons/${hackathon.id}/teams/${teamId}`,
+        { method: "DELETE" }
+      );
+      setItems((list) =>
+        list.filter((t) => String(t.id || t.team_id) !== String(teamId))
+      );
+      setDeleteMsg(
+        data?.message ||
+          "Team deleted. Its students stay registered and can create or join a new team."
+      );
+      setSelectedTeam(null);
+      setConfirmDeleteTeam(false);
+    } catch (e) {
+      setTeamError(e.message || "Unable to delete this team.");
+      setConfirmDeleteTeam(false);
+    } finally {
+      setDeletingTeam(false);
     }
   };
 
@@ -3448,6 +3485,7 @@ function Teams({ hackathon, hackathons, selectedId, setSelectedId }) {
         }
       >
         {error && <div className="form-error">{error}</div>}
+        {deleteMsg && <div className="form-success">{deleteMsg}</div>}
         <div style={{ marginBottom: 12 }}>
           <input
             className="org-input"
@@ -3565,6 +3603,45 @@ function Teams({ hackathon, hackathons, selectedId, setSelectedId }) {
                     </div>
                   ) : (
                     <Empty text="Member details are not available for this team." />
+                  )}
+                </div>
+
+                <div className="organizer-team-delete">
+                  {confirmDeleteTeam ? (
+                    <>
+                      <p>
+                        Delete “{selectedTeam.name || "this team"}”? Leader and
+                        members stay registered and can create or join a new
+                        team. Teams with a project or submission cannot be
+                        deleted. This cannot be undone.
+                      </p>
+                      <div className="organizer-team-delete-actions">
+                        <button
+                          type="button"
+                          className="organizer-team-delete-cancel"
+                          onClick={() => setConfirmDeleteTeam(false)}
+                          disabled={deletingTeam}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          className="organizer-team-delete-confirm"
+                          onClick={deleteSelectedTeam}
+                          disabled={deletingTeam}
+                        >
+                          {deletingTeam ? "Deleting…" : "Confirm delete team"}
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="organizer-team-delete-btn"
+                      onClick={deleteSelectedTeam}
+                    >
+                      Delete team
+                    </button>
                   )}
                 </div>
               </div>

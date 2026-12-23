@@ -83,6 +83,8 @@ import {
   mailCredentials,
 } from "../controllers/participantMail.controller.js";
 
+import { organizerDeleteTeam } from "../controllers/team.controller.js";
+
 /*
 |--------------------------------------------------------------------------
 | AUTH MIDDLEWARE
@@ -512,6 +514,22 @@ router.get(
   "/:id/teams",
   requireAuth,
   getHackathonTeams
+);
+
+/*
+|--------------------------------------------------------------------------
+| ORGANIZER DELETE TEAM
+|
+| DELETE /api/hackathons/:id/teams/:teamId
+| Removes a cancelled/split shell team; ownership + no-work
+| guard checked in controller. Students stay registered.
+*/
+
+router.delete(
+  "/:id/teams/:teamId",
+  requireAuth,
+  requireRole("ORGANIZER", "ADMIN"),
+  organizerDeleteTeam
 );
 
 /*

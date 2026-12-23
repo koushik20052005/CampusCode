@@ -652,6 +652,134 @@ export async function deleteTeam(req, res) {
 }
 
 /* =========================================================
+   ORGANIZER DELETE TEAM
+
+   DELETE /api/hackathons/:id/teams/:teamId
+
+   For cancelled / split-import shell teams the organizer
+   must remove so students can create or join a fresh team
+   (e.g. Shubodayam, 23 Dec 2026). Only the hackathon's
+   organizer (or ADMIN) may delete. Blocked when the team
+   has a project or any round submission — those cascade
+   on delete, so real work must never vanish silently.
+   hackathon_participants rows are untouched: students stay
+   registered for the event, only their team seat is freed.
+========================================================= */
+
+export async function organizerDeleteTeam(req, res) {
+  const client = await pool.connect();
+  try {
+    const { id: hackathonId, teamId } = req.params;
+
+    await client.query("BEGIN");
+
+    const teamResult = await client.query(
+      `
+      SELECT
+        t.id,
+        t.name,
+        t.status,
+        t.leader_id,
+        h.organizer_id,
+        leader.name AS leader_name,
+        leader.email AS leader_email
+      FROM teams t
+      INNER JOIN hackathons h ON h.id = t.hackathon_id
+      LEFT JOIN users leader ON leader.id = t.leader_id
+      WHERE t.id = $1 AND t.hackathon_id = $2
+      FOR UPDATE OF t
+      `,
+      [teamId, hackathonId]
+    );
+
+    if (teamResult.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({
+        success: false,
+        message: "Team not found in this hackathon",
+      });
+    }
+
+    const team = teamResult.rows[0];
+
+    if (
+      req.user.role !== "ADMIN" &&
+      String(team.organizer_id) !== String(req.user.id)
+    ) {
+      await client.query("ROLLBACK");
+      return res.status(403).json({
+        success: false,
+        message: "Only this hackathon's organizer can delete its teams",
+      });
+    }
+
+    const workResult = await client.query(
+      `
+      SELECT
+        (SELECT COUNT(*) FROM projects WHERE team_id = $1) AS projects,
+        (SELECT COUNT(*) FROM round1_submissions WHERE team_id = $1) AS round1,
+        (SELECT COUNT(*) FROM round2_submissions WHERE team_id = $1) AS round2,
+        (SELECT COUNT(*) FROM round3_submissions WHERE team_id = $1) AS round3
+      `,
+      [teamId]
+    );
+    const work = workResult.rows[0];
+    const workTotal =
+      Number(work.projects) +
+      Number(work.round1) +
+      Number(work.round2) +
+      Number(work.round3);
+
+    if (workTotal > 0) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({
+        success: false,
+        message:
+          "This team has a project or round submission, so it cannot be deleted.",
+        work,
+      });
+    }
+
+    const membersResult = await client.query(
+      `
+      SELECT tm.user_id, tm.role, u.name, u.email
+      FROM team_members tm
+      LEFT JOIN users u ON u.id = tm.user_id
+      WHERE tm.team_id = $1
+      ORDER BY tm.joined_at ASC
+      `,
+      [teamId]
+    );
+
+    /* team_members + team_invites cascade; registrations stay. */
+    await client.query(`DELETE FROM teams WHERE id = $1`, [teamId]);
+
+    await client.query("COMMIT");
+
+    return res.status(200).json({
+      success: true,
+      message: `Team "${team.name}" deleted. Its students stay registered and can create or join a new team.`,
+      deletedTeam: {
+        id: team.id,
+        name: team.name,
+        status: team.status,
+        leader: { name: team.leader_name, email: team.leader_email },
+        freedMembers: membersResult.rows,
+      },
+    });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    console.error("ORGANIZER DELETE TEAM ERROR:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to delete team",
+    });
+  } finally {
+    client.release();
+  }
+}
+
+/* =========================================================
    TEAM INVITES — invite-by-CC-ID + accept/decline (v6.56)
 
    Replaces the old silent direct-add (addMemberToTeam): the
