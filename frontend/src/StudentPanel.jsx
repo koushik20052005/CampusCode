@@ -1058,7 +1058,18 @@ function RegistrationDetail({ registration, onBack, bare, onGoToRounds, onGoToTe
       }
       if (teamResult.status === "fulfilled") {
         const teams = unwrapList(teamResult.value, ["teams", "data", "items"]);
-        setTeam(teams[0] || teamResult.value?.team || null);
+        // Only ever show the logged-in student's own team. The teams
+        // endpoint is role-scoped server-side now, but filter here too
+        // (same match as the My Team page) so a stranger's team can
+        // never render in TEAM RECORD again.
+        const currentUserId = (() => { try { const u = JSON.parse(localStorage.getItem("user") || "{}"); return String(u.id || u.user_id || ""); } catch { return ""; } })();
+        const ownTeam = teams.find((candidate) => {
+          if (!currentUserId) return false;
+          if (String(candidate?.leader_id || "") === currentUserId) return true;
+          const members = Array.isArray(candidate?.members) ? candidate.members : [];
+          return members.some((member) => String(member?.user_id || member?.id || "") === currentUserId);
+        }) || null;
+        setTeam(ownTeam);
       }
       if (roundResult.status === "rejected" && teamResult.status === "rejected") throw roundResult.reason;
     } catch (err) { setError(err.message); }

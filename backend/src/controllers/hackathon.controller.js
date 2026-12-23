@@ -572,7 +572,7 @@ export async function getHackathonTeams(req, res) {
 
     const hackathonResult = await pool.query(
       `
-      SELECT id,title
+      SELECT id,title,organizer_id
       FROM hackathons
       WHERE id = $1
       `,
@@ -586,6 +586,49 @@ export async function getHackathonTeams(req, res) {
       });
     }
 
+    // Scope by role: ADMIN/SUB_ADMIN and the event's own organizer
+    // see every team (with member emails for event operations).
+    // Everyone else (students, non-owning organizers) sees only the
+    // team they lead or belong to, without member emails/CC IDs —
+    // previously any logged-in student received all teams + emails,
+    // and the student TEAM RECORD card rendered teams[0] (the oldest
+    // team in the event) as if it were their own.
+    const role = String(req.user?.role || "").toUpperCase();
+    const canSeeAllTeams =
+      role === "ADMIN" ||
+      role === "SUB_ADMIN" ||
+      (role === "ORGANIZER" &&
+        String(hackathonResult.rows[0].organizer_id) ===
+          String(req.user.id));
+
+    const memberObject = canSeeAllTeams
+      ? `json_build_object(
+              'user_id',u.id,
+              'name',u.name,
+              'email',u.email,
+              'campus_code_id',u.campus_code_id,
+              'avatar_url',u.avatar_url,
+              'role',tm.role,
+              'joined_at',tm.joined_at
+            )`
+      : `json_build_object(
+              'user_id',u.id,
+              'name',u.name,
+              'avatar_url',u.avatar_url,
+              'role',tm.role,
+              'joined_at',tm.joined_at
+            )`;
+
+    const scopeClause = canSeeAllTeams
+      ? ""
+      : `AND (
+          t.leader_id = $2
+          OR EXISTS (
+            SELECT 1 FROM team_members mine
+            WHERE mine.team_id = t.id AND mine.user_id = $2
+          )
+        )`;
+
     const result = await pool.query(
       `
       SELECT
@@ -598,15 +641,7 @@ export async function getHackathonTeams(req, res) {
         t.updated_at,
         COALESCE(
           json_agg(
-            json_build_object(
-              'user_id',u.id,
-              'name',u.name,
-              'email',u.email,
-              'campus_code_id',u.campus_code_id,
-              'avatar_url',u.avatar_url,
-              'role',tm.role,
-              'joined_at',tm.joined_at
-            )
+            ${memberObject}
             ORDER BY tm.joined_at ASC
           ) FILTER (WHERE u.id IS NOT NULL),
           '[]'
@@ -615,6 +650,7 @@ export async function getHackathonTeams(req, res) {
       LEFT JOIN team_members tm ON tm.team_id = t.id
       LEFT JOIN users u ON u.id = tm.user_id
       WHERE t.hackathon_id = $1
+      ${scopeClause}
       GROUP BY
         t.id,
         t.hackathon_id,
@@ -625,7 +661,7 @@ export async function getHackathonTeams(req, res) {
         t.updated_at
       ORDER BY t.created_at ASC
       `,
-      [id]
+      canSeeAllTeams ? [id] : [id, req.user.id]
     );
 
     return res.json({
