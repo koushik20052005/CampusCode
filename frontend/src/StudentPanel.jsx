@@ -736,7 +736,6 @@ function HackathonsPage({ onOpen, onJoined }) {
     <section>
       <PageHeading eyebrow="DISCOVER / BACKEND DATA" title="EVENTS." text="Explore CampusCode events — hackathons, quizzes, workshops — and join the ones you want." count={items.length} />
       {message && <div className="student-inline-success">{message}</div>}
-      {/openverse/i.test(value(registration.hackathon?.title, registration.title, registration.name, registration.hackathon_name)) && id && <AdaptionStudentCard hackathonId={id} />}
       {loading && <LoadingState />}
       {!loading && error && <ErrorState message={error} retry={load} />}
       {!loading && !error && !items.length && <EmptyState title="NO HACKATHONS AVAILABLE" text="The backend returned no hackathons for this account right now." />}
@@ -1105,6 +1104,7 @@ function RegistrationDetail({ registration, onBack, bare, onGoToRounds, onGoToTe
         <div><span>STATUS</span><strong>{value(registration.registration_status, registration.status, "REGISTERED")}</strong></div>
         <div><span>TEAM</span><strong>{value(registration.team?.name, registration.team_name, "NOT ASSIGNED")}</strong></div>
       </div>
+      {/openverse/i.test(value(registration?.hackathon?.title, registration?.title, registration?.name, registration?.hackathon_name)) && id && <AdaptionStudentCard hackathonId={id} />}
       {loading && <LoadingState />}
       {!loading && error && <ErrorState message={error} retry={load} />}
       {!loading && !error && (
