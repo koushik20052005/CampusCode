@@ -5939,10 +5939,24 @@ body.quiz-taking .student-mobile-topbar {
    EVENT SPONSORS — backlink cards (student event page)
    ========================================================= */
 .event-sponsors{margin-top:16px}
-.event-sponsors-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
-.event-sponsor-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px;background:#fff;border:1px solid #deded8;border-radius:14px;padding:20px;text-decoration:none;color:#111;transition:transform .2s,box-shadow .2s,border-color .2s}
+.event-sponsors-grid{display:flex;flex-wrap:nowrap;gap:12px}
+.event-sponsor-card{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px;background:#fff;border:1px solid #deded8;border-radius:14px;padding:20px;text-decoration:none;color:#111;transition:transform .2s,box-shadow .2s,border-color .2s;overflow:hidden}
 .event-sponsor-card:hover{transform:translateY(-3px);box-shadow:0 14px 34px rgba(0,0,0,.08);border-color:#a7d94b}
-.event-sponsor-logo{height:44px;max-width:160px;object-fit:contain}
+.event-sponsor-logo{height:44px;max-width:100%;object-fit:contain;object-position:left center}
+/* Card size adjusts by sponsor count — always one line on desktop */
+.event-sponsors-grid:has(>.event-sponsor-card:nth-child(3)) .event-sponsor-card{padding:16px}
+.event-sponsors-grid:has(>.event-sponsor-card:nth-child(5)){gap:10px}
+.event-sponsors-grid:has(>.event-sponsor-card:nth-child(5)) .event-sponsor-card{padding:14px;border-radius:12px}
+.event-sponsors-grid:has(>.event-sponsor-card:nth-child(5)) .event-sponsor-logo{height:34px}
+.event-sponsors-grid:has(>.event-sponsor-card:nth-child(5)) .event-sponsor-card strong{font-size:14px}
+.event-sponsors-grid:has(>.event-sponsor-card:nth-child(5)) .event-sponsor-card p{font-size:12px}
+.event-sponsors-grid:has(>.event-sponsor-card:nth-child(7)){gap:8px}
+.event-sponsors-grid:has(>.event-sponsor-card:nth-child(7)) .event-sponsor-card{padding:11px;border-radius:10px}
+.event-sponsors-grid:has(>.event-sponsor-card:nth-child(7)) .event-sponsor-logo{height:27px}
+.event-sponsors-grid:has(>.event-sponsor-card:nth-child(7)) .event-sponsor-card strong{font-size:12.5px}
+.event-sponsors-grid:has(>.event-sponsor-card:nth-child(7)) .event-sponsor-card p{font-size:11px;line-height:1.45}
+@media(max-width:760px){.event-sponsors-grid{flex-wrap:wrap}.event-sponsor-card{flex:1 1 calc(50% - 6px)}}
+@media(max-width:420px){.event-sponsor-card{flex-basis:100%}}
 .event-sponsor-logo-fallback{display:grid;place-items:center;width:44px;border-radius:10px;background:#f0f4df;color:#5e731d;font:900 15px Inter}
 .event-sponsor-card strong{font-size:16px;letter-spacing:-.02em}
 .event-sponsor-card p{margin:0;font-size:13px;line-height:1.6;color:#666}
