@@ -520,6 +520,10 @@ function OverviewPage({ navigate, studentName }) {
         </div>
       </div>
 
+      {current && /openverse/i.test(value(current.title, current.name, current.hackathon_name)) && (current.id || current.hackathon_id) && (
+        <AdaptionStudentCard hackathonId={current.id || current.hackathon_id} />
+      )}
+
       <div className="student-stats-grid">
         <StatCard label="REGISTERED" number={value(stats.registered, stats.registered_count)} detail="FROM BACKEND" />
         <StatCard label="ONGOING" number={value(stats.ongoing, stats.ongoing_count)} detail="FROM BACKEND" />
@@ -732,6 +736,7 @@ function HackathonsPage({ onOpen, onJoined }) {
     <section>
       <PageHeading eyebrow="DISCOVER / BACKEND DATA" title="EVENTS." text="Explore CampusCode events — hackathons, quizzes, workshops — and join the ones you want." count={items.length} />
       {message && <div className="student-inline-success">{message}</div>}
+      {/openverse/i.test(value(registration.hackathon?.title, registration.title, registration.name, registration.hackathon_name)) && id && <AdaptionStudentCard hackathonId={id} />}
       {loading && <LoadingState />}
       {!loading && error && <ErrorState message={error} retry={load} />}
       {!loading && !error && !items.length && <EmptyState title="NO HACKATHONS AVAILABLE" text="The backend returned no hackathons for this account right now." />}
@@ -3940,6 +3945,55 @@ function StudentProjectPage({ setProject }) {
   );
 }
 
+
+function AdaptionStudentCard({ hackathonId }) {
+  const [state, setState] = useState(null);
+  const [email, setEmail] = useState("");
+  const [registered, setRegistered] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let alive = true;
+    apiFetch(`/hackathons/${encodeURIComponent(hackathonId)}/adaption/me`)
+      .then((d) => { if (alive) { setState(d); setEmail(d.adaption_email || ""); setRegistered(Boolean(d.done)); } })
+      .catch(() => { if (alive) setState({ hidden: true }); });
+    return () => { alive = false; };
+  }, [hackathonId]);
+  if (!state || state.hidden || !state.is_openverse) return null;
+  const team = state.team;
+  const save = async () => {
+    setSaving(true); setError("");
+    try {
+      const d = await apiFetch(`/hackathons/${encodeURIComponent(hackathonId)}/adaption/me`, {
+        method: "POST",
+        body: JSON.stringify({ adaption_email: email.trim(), adaption_registered: registered }),
+      });
+      setState((cur) => ({ ...cur, done: true, adaption_email: d.adaption_email, team: d.team }));
+    } catch (e) { setError(e.message || "Could not save. Try again."); }
+    finally { setSaving(false); }
+  };
+  return (
+    <div className="adaption-r1-card">
+      <div className="adaption-r1-head"><div className="adaption-r1-logos"><strong>adaption</strong><span>×</span><strong>CampusCode</strong></div><span className="adaption-r1-pill">{state.done ? "ADAPTION DONE ✓" : "REQUIRED FOR EVERY STUDENT"}</span></div>
+      <div className="adaption-r1-body">
+        <h3>{state.done ? "Adaption registration saved ✓" : <>Register on Adaption Labs, claim <mark>500 credits</mark></>}</h3>
+        <p>{state.done
+          ? <>Saved for <b>{state.adaption_email}</b>. Every teammate must do this individually — Round 1 submit unlocks only when the full team is done.</>
+          : "Leader and every teammate must register individually. Round 1 submit unlocks only when your full team is done."}</p>
+        {team && <p><b>Your team {team.name}:</b> {team.done}/{team.total} done{team.pending?.length ? <> — pending: <b>{team.pending.map((m) => m.name).join(", ")}</b></> : " — full team done ✓"}</p>}
+        {!state.done && (<>
+          <div className="adaption-r1-steps"><span><b>01</b> Open Adaption Labs</span><span><b>02</b> Create your account</span><span><b>03</b> Come back and save</span></div>
+          <a className="adaption-r1-open" href="https://adaptionlabs.ai/app/auth/referral?ref=open-verse-26" target="_blank" rel="noreferrer">Open Adaption Labs ↗</a>
+          <label>Adaption account email *</label>
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={saving} placeholder="Email you used on Adaption Labs" />
+          <label className="adaption-r1-check"><input type="checkbox" checked={registered} onChange={(e) => setRegistered(e.target.checked)} disabled={saving} /> I registered on Adaption Labs through the link above. *</label>
+          {error && <p style={{ color: "#c0392b", fontWeight: 700 }}>{error}</p>}
+          <button type="button" className="student-primary-btn" style={{ marginTop: 14 }} disabled={saving || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || !registered} onClick={save}>{saving ? "SAVING..." : "SAVE — DONE ✓"}</button>
+        </>)}
+      </div>
+    </div>
+  );
+}
 
 function AdaptionR1Card({email,setEmail,project,setProject,registered,setRegistered,disabled}) {
   return (<div className="adaption-r1-card">

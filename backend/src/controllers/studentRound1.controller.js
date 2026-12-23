@@ -3,6 +3,29 @@ import pool from "../config/db.js";
 import {
   enqueueAnalysisJob,
 } from "../services/aiAnalysis.worker.js";
+import {
+  upsertAdaptionRegistration,
+  pendingAdaptionMembers,
+} from "./adaption.controller.js";
+
+// OpenVerse: R1 is blocked until leader + EVERY teammate has saved
+// their own Adaption registration. Returns true when blocked
+// (response already sent). ownEmail null = don't upsert (approve
+// path where merged email may belong to the proposing member).
+async function adaptionTeamGate(res, adaption, hackathonId, userId, teamId, ownEmail) {
+  if (!adaption.isOpenVerse) return false;
+  if (ownEmail) {
+    await upsertAdaptionRegistration(pool, hackathonId, userId, ownEmail, adaption.project);
+  }
+  const pending = await pendingAdaptionMembers(pool, hackathonId, teamId);
+  if (!pending.length) return false;
+  res.status(400).json({
+    success: false,
+    message: `Adaption registration pending for: ${pending.map((m) => m.name).join(", ")}. Every teammate must register on Adaption Labs (500 free credits) and save it on their CampusCode dashboard before Round 1 can be submitted.`,
+    adaption_pending: pending.map((m) => ({ id: m.id, name: m.name })),
+  });
+  return true;
+}
 // Adaption gate (OpenVerse): validate types BEFORE any save so a bad
 // payload can never 500 after the row is written. Returns clean values
 // or {error}. Non-OpenVerse events pass through with nulls.
@@ -593,6 +616,7 @@ export async function submitRound1(req, res) {
 
     const team = teamResult.rows[0];
 
+    if (await adaptionTeamGate(res, adaption, hackathonId, studentId, team.team_id, adaption.email)) return;
 
     // -----------------------------------------------------
     // 5. CHECK EXISTING SUBMISSION
@@ -1252,6 +1276,9 @@ export async function approveRound1(req, res) {
     if (adaption.error) {
       return res.status(400).json({ success: false, message: adaption.error });
     }
+
+    if (await adaptionTeamGate(res, adaption, hackathonId, studentId, team.team_id,
+      adaption_email !== undefined ? adaption.email : null)) return;
 
     const updatedResult = isDemoRound
       ? await pool.query(

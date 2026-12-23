@@ -85,6 +85,12 @@ import {
 
 import { organizerDeleteTeam } from "../controllers/team.controller.js";
 
+import {
+  getMyAdaption,
+  saveMyAdaption,
+  getOrganizerAdaption,
+} from "../controllers/adaption.controller.js";
+
 /*
 |--------------------------------------------------------------------------
 | AUTH MIDDLEWARE
@@ -530,6 +536,16 @@ router.delete(
   requireAuth,
   requireRole("ORGANIZER", "ADMIN"),
   organizerDeleteTeam
+);
+
+/* Adaption Labs per-student registration (OpenVerse) */
+router.get("/:id/adaption/me", requireAuth, getMyAdaption);
+router.post("/:id/adaption/me", requireAuth, saveMyAdaption);
+router.get(
+  "/:id/adaption/organizer",
+  requireAuth,
+  requireRole("ORGANIZER", "ADMIN"),
+  getOrganizerAdaption
 );
 
 /*

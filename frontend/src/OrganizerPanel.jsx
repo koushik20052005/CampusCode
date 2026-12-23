@@ -140,6 +140,7 @@ const NAV = [
   ["rounds", "Rounds & Schedule", Clock3],
   ["invite-codes", "Invite Codes", Code2],
   ["participants", "Participants", Users],
+  ["adaption", "Adaption", Award],
   ["partners", "Partners / Sponsors", Award],
   ["teams", "Teams", Users],
   ["submissions", "Submissions", Send],
@@ -414,6 +415,15 @@ function OrganizerPanel({
                 />
               )}
 
+              {section === "adaption" && (
+                <AdaptionOrganizer
+                  hackathon={selected}
+                  hackathons={hackathons}
+                  selectedId={selectedId}
+                  setSelectedId={setSelectedId}
+                />
+              )}
+
               {section === "teams" && (
                 <Teams
                   hackathon={selected}
@@ -613,6 +623,7 @@ function OrganizerHero({ section, user, onCreate }) {
     create: ["Event operations", "Create a clean hackathon draft."],
     rounds: ["Round control", "Run your competition manually."],
     participants: ["Participants", "See who registered for your events."],
+    adaption: ["Adaption Labs", "Who registered on Adaption — done vs pending, every student."],
     teams: ["Teams", "Track team formation and status."],
     projects: ["Projects", "Explore what teams are building."],
     submissions: ["Submissions", "Review every round from one workspace."],
@@ -3265,6 +3276,78 @@ function InviteCodes({ hackathon, hackathons, selectedId, setSelectedId, onRefre
             </div>
           )}
         </>
+      )}
+    </Panel>
+  );
+}
+
+function AdaptionOrganizer({ hackathon, hackathons, selectedId, setSelectedId }) {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [query, setQuery] = useState("");
+  const load = () => {
+    if (!hackathon?.id) return;
+    setLoading(true); setError("");
+    apiFetch(`/hackathons/${hackathon.id}/adaption/organizer`)
+      .then(setData)
+      .catch((e) => setError(e.message || "Could not load Adaption registrations."))
+      .finally(() => setLoading(false));
+  };
+  useEffect(load, [hackathon?.id]);
+  const students = data?.students || [];
+  const counts = data?.counts || { total: 0, done: 0, pending: 0 };
+  const q = query.trim().toLowerCase();
+  const filtered = students.filter((st) =>
+    (filter === "all" || (filter === "done") === Boolean(st.adaption_done)) &&
+    (!q || [st.name, st.email, st.adaption_email, st.team_name, st.campus_code_id].filter(Boolean).some((v) => String(v).toLowerCase().includes(q)))
+  );
+  const exportCsv = (rows, name) => {
+    const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const lines = [["student_name","student_email","cc_id","team_name","team_role","status","adaption_email","adaption_project_url","saved_at"].join(",")];
+    rows.forEach((st) => lines.push([st.name, st.email, st.campus_code_id || "", st.team_name || "", st.team_role || "", st.adaption_done ? "DONE" : "PENDING", st.adaption_email || "", st.adaption_project_url || "", st.adaption_saved_at || ""].map(esc).join(",")));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+    a.download = name; a.click(); URL.revokeObjectURL(a.href);
+  };
+  return (
+    <Panel eyebrow="Adaption Labs" title="Adaption registrations — every student" description="Leader + all teammates register individually. Round 1 submit is blocked until a full team is done." action={<Picker hackathons={hackathons} selectedId={selectedId} setSelectedId={setSelectedId}/>}>
+      {error && <div className="form-error">{error}</div>}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 12, margin: "14px 0" }}>
+        {[["Total students", counts.total, "#111"], ["Done ✓", counts.done, "#4a7c00"], ["Pending", counts.pending, "#c0392b"]].map(([label, n, color]) => (
+          <div key={label} style={{ background: "#f7f7f4", border: "1px solid #e5e5e0", borderRadius: 14, padding: 16 }}>
+            <strong style={{ fontSize: 30, color }}>{n}</strong><div>{label}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
+        {["all", "done", "pending"].map((f) => (
+          <button key={f} type="button" className="outline-btn small" style={filter === f ? { background: "#111", color: "#fff" } : undefined} onClick={() => setFilter(f)}>{f.toUpperCase()}</button>
+        ))}
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, email, team…" style={{ flex: "1 1 220px", padding: "10px 12px", border: "1px solid #ddd", borderRadius: 8 }} />
+        <button type="button" className="outline-btn small" onClick={load}>Refresh</button>
+        <button type="button" className="outline-btn small" disabled={!counts.done} onClick={() => exportCsv(students.filter((st) => st.adaption_done), "adaption-done.csv")}>Export done CSV ({counts.done})</button>
+        <button type="button" className="outline-btn small" disabled={!counts.pending} onClick={() => exportCsv(students.filter((st) => !st.adaption_done), "adaption-pending.csv")}>Export pending CSV ({counts.pending})</button>
+      </div>
+      {loading ? <Loading /> : (
+        <div style={{ overflowX: "auto" }}>
+          <p style={{ color: "#666", fontSize: 13 }}>Showing {Math.min(filtered.length, 300)} of {filtered.length} — use search/filter or CSV export for the full list.</p>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+            <thead><tr>{["Student", "Team", "Status", "Adaption email"].map((h) => <th key={h} style={{ textAlign: "left", padding: "10px 6px", borderBottom: "2px solid #eee" }}>{h}</th>)}</tr></thead>
+            <tbody>
+              {filtered.slice(0, 300).map((st) => (
+                <tr key={st.user_id}>
+                  <td style={{ padding: "10px 6px", borderBottom: "1px solid #eee" }}><b>{st.name}</b><br /><small>{st.email}</small></td>
+                  <td style={{ padding: "10px 6px", borderBottom: "1px solid #eee" }}>{st.team_name || "—"}{st.team_role ? <><br /><small>{st.team_role}</small></> : null}</td>
+                  <td style={{ padding: "10px 6px", borderBottom: "1px solid #eee" }}><span style={{ fontWeight: 800, color: st.adaption_done ? "#4a7c00" : "#c0392b", background: st.adaption_done ? "#eef7d8" : "#fdecea", padding: "3px 9px", borderRadius: 99 }}>{st.adaption_done ? "DONE" : "PENDING"}</span></td>
+                  <td style={{ padding: "10px 6px", borderBottom: "1px solid #eee" }}>{st.adaption_email || "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!filtered.length && <p>No students match.</p>}
+        </div>
       )}
     </Panel>
   );
