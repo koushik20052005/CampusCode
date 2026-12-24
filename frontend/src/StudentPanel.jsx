@@ -520,10 +520,6 @@ function OverviewPage({ navigate, studentName }) {
         </div>
       </div>
 
-      {current && /openverse/i.test(value(current.title, current.name, current.hackathon_name)) && (current.id || current.hackathon_id) && (
-        <AdaptionStudentCard hackathonId={current.id || current.hackathon_id} />
-      )}
-
       <div className="student-stats-grid">
         <StatCard label="REGISTERED" number={value(stats.registered, stats.registered_count)} detail="FROM BACKEND" />
         <StatCard label="ONGOING" number={value(stats.ongoing, stats.ongoing_count)} detail="FROM BACKEND" />
@@ -1104,7 +1100,6 @@ function RegistrationDetail({ registration, onBack, bare, onGoToRounds, onGoToTe
         <div><span>STATUS</span><strong>{value(registration.registration_status, registration.status, "REGISTERED")}</strong></div>
         <div><span>TEAM</span><strong>{value(registration.team?.name, registration.team_name, "NOT ASSIGNED")}</strong></div>
       </div>
-      {/openverse/i.test(value(registration?.hackathon?.title, registration?.title, registration?.name, registration?.hackathon_name)) && id && <AdaptionStudentCard hackathonId={id} />}
       {loading && <LoadingState />}
       {!loading && error && <ErrorState message={error} retry={load} />}
       {!loading && !error && (
@@ -4245,7 +4240,6 @@ function StudentRoundOnePage() {
       {justSent && (<div className="r1-plane-strip" aria-hidden="true"><span className="r1-plane-trail" /><span className="r1-plane"><svg width="30" height="30" viewBox="0 0 24 24" fill="#111"><path d="M2 12L22 2l-8 20-2.5-8.5z" /></svg></span><span className="r1-plane-sent">SENT ↗</span></div>)}
       {error && <div className="student-inline-error">{error}</div>}
       {message && <div className="student-inline-success">{message}</div>}
-      {isOpenVerse && selected && <AdaptionStudentCard hackathonId={selected} />}
       <div className={`student-feature-grid student-round-workspace ${roundCompleted || hackathonCompleted ? "student-round-completed-workspace" : ""}`}>
         <div className="student-feature-card student-round-status-card">
           {(roundCompleted || hackathonCompleted) && <CompletionStamp round={hackathonCompleted ? null : 1} />}
