@@ -6133,3 +6133,7 @@ body.quiz-taking .student-mobile-topbar {
 .adaption-r1-check{display:flex!important;gap:9px;align-items:flex-start;font-weight:500!important;line-height:1.45;cursor:pointer}
 .adaption-r1-check input[type=checkbox]{width:18px!important;height:18px!important;min-width:18px;flex:0 0 18px;padding:0!important;margin:2px 0 0!important;accent-color:#111;cursor:pointer}
 @media(max-width:640px){.adaption-r1-head{flex-direction:column;align-items:flex-start}.adaption-r1-body{padding:18px}.adaption-r1-body h3{font-size:22px}}
+
+/* Results / Leaderboard unpublished empty-state images (24 Dec 2026) */
+.student-empty-image{width:min(520px,100%);height:auto;display:block;border-radius:14px}
+@media(max-width:620px){.student-empty-image{width:100%}}

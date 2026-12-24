@@ -436,10 +436,10 @@ function ErrorState({ message, retry }) {
   );
 }
 
-function EmptyState({ title, text }) {
+function EmptyState({ title, text, image, imageAlt }) {
   return (
     <div className="student-empty">
-      <CCMark small />
+      {image ? <img className="student-empty-image" src={image} alt={imageAlt || ""} /> : <CCMark small />}
       <strong>{title}</strong>
       <span>{text}</span>
     </div>
@@ -2065,7 +2065,9 @@ function HackMatePage({ onGoToMyTeam }) {
 
     try {
       // Only registered hackathons are used by HackMate.
-      const result = await apiFetch("/student/hackathons");
+      // my-hackathons (registered list), not available/OPEN list:
+      // a LIVE event disappears from the available list.
+      const result = await apiFetch("/student/hackathons/my-hackathons");
       const items = dedupeHackathons(unwrapList(result, ["hackathons", "registrations", "events", "items"]));
       setHackathons(items);
 
@@ -2362,7 +2364,7 @@ function HackMatePage({ onGoToMyTeam }) {
             const id = item.id || item.hackathon_id;
             return (
               <option key={id} value={id}>
-                {value(item.title, item.name, item.hackathon_name, item.hackathon?.title)}
+                {value(item.title, item.name, item.hackathon_name, item.hackathon_title, item.hackathon?.title)}
               </option>
             );
           })}
@@ -2908,7 +2910,7 @@ function RuleBotPage() {
     setLoadingHackathons(true);
     setError("");
     try {
-      const result = await apiFetch("/student/hackathons");
+      const result = await apiFetch("/student/hackathons/my-hackathons");
       const items = dedupeHackathons(unwrapList(result, ["hackathons", "registrations", "events", "items"]));
       setHackathons(items);
       if (!selectedId && items.length) {
@@ -3003,7 +3005,7 @@ function RuleBotPage() {
               const id = item.id || item.hackathon_id;
               return (
                 <option key={id} value={id}>
-                  {value(item.title, item.name, item.hackathon_name)}
+                  {value(item.title, item.name, item.hackathon_name, item.hackathon_title)}
                 </option>
               );
             })}
@@ -4834,9 +4836,10 @@ function StudentResultsPage() {
     setError("");
     apiFetch(`/results/hackathon/${encodeURIComponent(selected)}`)
       .then((data) => setResults(unwrapList(data, ["results", "data", "items"])))
-      .catch((err) => {
+      .catch(() => {
+        // Unpublished results are an empty state, not an error.
         setResults([]);
-        setError(err.message || "Unable to fetch results.");
+        setError("");
       })
       .finally(() => setLoadingResults(false));
   }, [selected]);
@@ -4921,10 +4924,12 @@ function StudentResultsPage() {
             );
           })}
 
-          {!results.length && !error && !loadingResults && (
+          {!results.length && !loadingResults && (
             <EmptyState
-              title="NO PUBLISHED RESULTS"
-              text="No published results are available for this hackathon."
+              image="/results-empty.webp"
+              imageAlt="Trophy and sealed results envelope"
+              title="RESULTS NOT PUBLISHED YET"
+              text="Results will appear here once the organizer publishes them."
             />
           )}
         </div>}
@@ -4966,8 +4971,9 @@ function StudentLeaderboardPage() {
       const result = await apiFetch(`/leaderboard/hackathons/${encodeURIComponent(hackathonId)}`);
       setItems(unwrapList(result, ["leaderboard", "results", "items", "data"]));
     } catch (err) {
+      // Unpublished standings are an empty state, not an error.
       setItems([]);
-      setError(err.message);
+      setError("");
     } finally {
       setLoadingBoard(false);
     }
@@ -5011,7 +5017,7 @@ function StudentLeaderboardPage() {
             ))}
           </div>
         ) : (
-          <EmptyState title="NO PUBLISHED STANDINGS" text="No leaderboard entries are available for this hackathon yet." />
+          <EmptyState image="/leaderboard-empty.webp" imageAlt="Empty winners podium" title="STANDINGS COMING SOON" text="Leaderboard will appear here once standings are published." />
         )}
       </div>
     </section>
