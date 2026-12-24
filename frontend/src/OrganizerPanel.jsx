@@ -398,7 +398,7 @@ function OrganizerPanel({
                   selectedId={selectedId}
                   setSelectedId={setSelectedId}
                   onRefresh={load}
-                  onGoLive={() => status(selected?.id, "LIVE")}
+                  onGoLive={() => run(() => apiFetch(`/hackathons/${selected?.id}/status`, { method: "PATCH", body: JSON.stringify({ status: "LIVE" }) }), "Hackathon is now LIVE.")}
                 />
               )}
 
