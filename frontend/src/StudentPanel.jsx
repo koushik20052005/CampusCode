@@ -3992,19 +3992,53 @@ function AdaptionStudentCard({ hackathonId }) {
   );
 }
 
-function AdaptionR1Card({email,setEmail,project,setProject,registered,setRegistered,disabled}) {
+function AdaptionR1Card({hackathonId,email,setEmail,project,setProject,registered,setRegistered,disabled}) {
+  const [savingAdaption,setSavingAdaption]=useState(false);
+  const [savedEmail,setSavedEmail]=useState("");
+  const [saveError,setSaveError]=useState("");
+  useEffect(() => {
+    if (!hackathonId) return;
+    let alive = true;
+    apiFetch(`/hackathons/${encodeURIComponent(hackathonId)}/adaption/me`)
+      .then((d) => {
+        if (!alive || !d?.done) return;
+        if (d.adaption_email) { setEmail(d.adaption_email); setSavedEmail(d.adaption_email.trim().toLowerCase()); }
+        if (d.adaption_project_url) setProject(d.adaption_project_url);
+        setRegistered(true);
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [hackathonId]);
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const isSaved = Boolean(savedEmail) && savedEmail === email.trim().toLowerCase() && registered;
+  const saveAdaption = async () => {
+    if (!hackathonId || !emailValid || !registered) return;
+    setSavingAdaption(true); setSaveError("");
+    try {
+      const d = await apiFetch(`/hackathons/${encodeURIComponent(hackathonId)}/adaption/me`, {
+        method: "POST",
+        body: JSON.stringify({ adaption_email: email.trim(), adaption_project_url: project.trim() || null, adaption_registered: registered }),
+      });
+      setSavedEmail(String(d.adaption_email || email.trim()).trim().toLowerCase());
+    } catch (e) { setSaveError(e.message || "Could not save. Try again."); }
+    finally { setSavingAdaption(false); }
+  };
   return (<div className="adaption-r1-card">
-    <div className="adaption-r1-head"><div className="adaption-r1-logos"><strong>adaption</strong><span>×</span><strong>CampusCode</strong></div><span className="adaption-r1-pill">REQUIRED BEFORE SUBMIT</span></div>
+    <div className="adaption-r1-head"><div className="adaption-r1-logos"><strong>adaption</strong><span>×</span><strong>CampusCode</strong></div><span className="adaption-r1-pill">{isSaved ? "ADAPTION DONE ✓" : "REQUIRED BEFORE SUBMIT"}</span></div>
     <div className="adaption-r1-body">
       <h3>Register on Adaption Labs, claim <mark>500 credits</mark></h3>
-      <p>Official Partner benefit for OpenVerse &apos;26 teams. Register through the link below so your sign-up and credits are tracked.</p>
-      <div className="adaption-r1-steps"><span><b>01</b> Open Adaption Labs</span><span><b>02</b> Create your account</span><span><b>03</b> Come back and submit</span></div>
+      <p>Official Partner benefit for OpenVerse &apos;26 teams. Register through the link below so your sign-up and credits are tracked. Every student saves their own Adaption email — teammates can save here without entering the problem statement.</p>
+      <div className="adaption-r1-steps"><span><b>01</b> Open Adaption Labs</span><span><b>02</b> Create your account</span><span><b>03</b> Come back and save</span></div>
       <a className="adaption-r1-open" href="https://adaptionlabs.ai/app/auth/referral?ref=open-verse-26" target="_blank" rel="noreferrer">Open Adaption Labs ↗</a>
       <label>Adaption account email *</label>
-      <input type="email" value={email} onChange={(e)=>setEmail(e.target.value)} disabled={disabled} placeholder="Email you used on Adaption Labs" />
+      <input type="email" value={email} onChange={(e)=>setEmail(e.target.value)} disabled={disabled || savingAdaption} placeholder="Email you used on Adaption Labs" />
       <label>Adaption project link (if created)</label>
-      <input value={project} onChange={(e)=>setProject(e.target.value)} disabled={disabled} placeholder="https://adaptionlabs.ai/..." />
-      <label className="adaption-r1-check"><input type="checkbox" checked={registered} onChange={(e)=>setRegistered(e.target.checked)} disabled={disabled} /> I registered on Adaption Labs through the link above. *</label>
+      <input value={project} onChange={(e)=>setProject(e.target.value)} disabled={disabled || savingAdaption} placeholder="https://adaptionlabs.ai/..." />
+      <label className="adaption-r1-check"><input type="checkbox" checked={registered} onChange={(e)=>setRegistered(e.target.checked)} disabled={disabled || savingAdaption} /> I registered on Adaption Labs through the link above. *</label>
+      {saveError && <p style={{ color: "#c0392b", fontWeight: 700 }}>{saveError}</p>}
+      {isSaved
+        ? <p style={{ color: "#3d7a00", fontWeight: 800 }}>ADAPTION DONE ✓ Saved for {email.trim()}. This does not submit your problem statement.</p>
+        : <button type="button" className="student-primary-btn" style={{ marginTop: 14 }} disabled={disabled || savingAdaption || !emailValid || !registered} onClick={saveAdaption}>{savingAdaption ? "SAVING..." : "SAVE ADAPTION"}</button>}
     </div></div>);
 }
 
@@ -4114,7 +4148,7 @@ function StudentRoundOnePage() {
   const canSubmit = accessible && Boolean(team) && !submitted && !pendingApproval && !saving;
   const isOpenVerse = /openverse/i.test(String(hackathon.title||""));
   const adaptionValid = !isOpenVerse || (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adaptionEmail.trim()) && adaptionRegistered);
-  const adaptionCard = isOpenVerse ? <AdaptionR1Card email={adaptionEmail} setEmail={setAdaptionEmail} project={adaptionProject} setProject={setAdaptionProject} registered={adaptionRegistered} setRegistered={setAdaptionRegistered} disabled={saving} /> : null;
+  const adaptionCard = isOpenVerse ? <AdaptionR1Card hackathonId={selected} email={adaptionEmail} setEmail={setAdaptionEmail} project={adaptionProject} setProject={setAdaptionProject} registered={adaptionRegistered} setRegistered={setAdaptionRegistered} disabled={saving} /> : null;
   const submissionLabel = !submission ? "Not submitted" : submission.status === "PENDING_APPROVAL" ? "AWAITING LEADER APPROVAL" : submission.status === "DRAFT" ? "DRAFT — LEADER ASKED FOR CHANGES" : submission.status;
   // Draft autosave: every keystroke is kept in localStorage so a refresh,
   // a slow submit, or a closed tab never wipes the typed submission.
