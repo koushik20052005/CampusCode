@@ -268,10 +268,30 @@ export function scoreSubmission({ facts = {}, text = "", themeText = "", round =
   const features = Array.isArray(facts.features) ? facts.features : [];
   const themeKeywords = extractThemeKeywords(themeText);
 
-  const theme = scoreThemeFit({
-    searchText: `${text} ${facts.problem_summary || ""} ${features.join(" ")}`,
-    themeKeywords,
-  });
+  /* Open-innovation events have no fixed problem statement —
+     teams choose their own problem, so keyword-matching the
+     event description (prizes, sponsors, platform names)
+     would cap every submission OFF_THEME at 39. Theme gate
+     is not applied; theme fit is scored neutral (21/30). */
+  const openTheme =
+    /open\s*innovation|open\s*theme|no fixed problem statement/i.test(
+      String(themeText || "")
+    );
+
+  const theme = openTheme
+    ? {
+        score: 21,
+        verdict: "ON_THEME",
+        ratio: 0.7,
+        matched: 0,
+        total: 0,
+        matchedWords: [],
+        line: `Theme fit 21/${WEIGHTS.themeFit}: open innovation — no fixed problem statement, theme gate not applied.`,
+      }
+    : scoreThemeFit({
+        searchText: `${text} ${facts.problem_summary || ""} ${features.join(" ")}`,
+        themeKeywords,
+      });
 
   const innovation = scoreInnovation({
     problemText: text,

@@ -119,7 +119,11 @@ export function computeContentHash(
   return crypto
     .createHash("sha256")
     .update(
-      parts
+      // Scoring-version prefix: bumping this invalidates all
+      // cached scores once, so re-analysis recomputes with
+      // the current rubric (v2: open-innovation theme gate).
+      "scoring-v2-open-theme\n" +
+        parts
         .map((part) =>
           String(part ?? "")
         )
