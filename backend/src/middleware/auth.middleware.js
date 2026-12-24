@@ -79,33 +79,10 @@ export async function requireAuth(req, res, next) {
       }
     }
 
-    // Temp-password gate: imported students must change their
-    // email-as-password before using any API. Only the change
-    // endpoint and /auth/me stay reachable. Column arrives with
-    // migration 042; tolerate its absence pre-migration.
-    try {
-      const flag = await pool.query(
-        `SELECT must_change_password FROM users WHERE id = $1`,
-        [user.id]
-      );
-      user.must_change_password = flag.rows[0]?.must_change_password === true;
-    } catch (flagError) {
-      if (flagError.code !== "42703") throw flagError;
-      user.must_change_password = false;
-    }
-    if (user.must_change_password) {
-      const path = String(req.originalUrl || "").split("?")[0];
-      const allowed =
-        path.endsWith("/users/me/change-password") ||
-        path.endsWith("/auth/me");
-      if (!allowed) {
-        return res.status(403).json({
-          success: false,
-          message: "Please set a new password to continue.",
-          mustChangePassword: true,
-        });
-      }
-    }
+    // Forced change-password gate removed 24 Dec 2026 (organizer decision):
+    // imported students go straight to the dashboard; password change
+    // remains available in Settings.
+
 
     req.user = user;
 
