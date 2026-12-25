@@ -289,7 +289,8 @@ export async function getHackMateRecommendations(
       SELECT
         id,
         name,
-        email,
+        campus_code_id,
+        college_name,
         avatar_url,
         bio,
         skills
@@ -350,7 +351,8 @@ export async function getHackMateRecommendations(
           SELECT
             u.id,
             u.name,
-            u.email,
+            u.campus_code_id,
+            u.college_name,
             u.avatar_url,
             u.bio,
             u.skills,
@@ -524,7 +526,8 @@ export async function getHackMateRecommendations(
         SELECT
           hp.user_id,
           u.name,
-          u.email,
+          u.campus_code_id,
+          u.college_name,
           u.avatar_url,
           u.bio,
           u.skills,
@@ -601,8 +604,11 @@ export async function getHackMateRecommendations(
             name:
               candidate.name,
 
-            email:
-              candidate.email,
+            campus_code_id:
+              candidate.campus_code_id,
+
+            college_name:
+              candidate.college_name,
 
             avatar_url:
               candidate.avatar_url,
@@ -675,7 +681,8 @@ export async function getHackMateRecommendations(
       student: {
         id: student.id,
         name: student.name,
-        email: student.email,
+        campus_code_id: student.campus_code_id,
+        college_name: student.college_name,
         avatar_url:
           student.avatar_url,
         bio: student.bio,
@@ -703,7 +710,8 @@ export async function getHackMateRecommendations(
                 (member) => ({
                   id: member.id,
                   name: member.name,
-                  email: member.email,
+                  campus_code_id: member.campus_code_id,
+                  college_name: member.college_name,
                   avatar_url:
                     member.avatar_url,
                   bio: member.bio,

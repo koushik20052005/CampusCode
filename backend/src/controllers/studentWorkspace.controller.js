@@ -123,7 +123,8 @@ export async function getStudentHackathonWorkspace(req, res) {
         `SELECT
            u.id,
            u.name,
-           u.email,
+           u.campus_code_id,
+           u.college_name,
            u.avatar_url,
            u.bio,
            u.skills,
@@ -145,7 +146,8 @@ export async function getStudentHackathonWorkspace(req, res) {
         (member) => ({
           id: member.id,
           name: member.name,
-          email: member.email,
+          campus_code_id: member.campus_code_id,
+          college_name: member.college_name,
           avatar_url: member.avatar_url,
           bio: member.bio,
           skills: member.skills || [],

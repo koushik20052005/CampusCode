@@ -2810,7 +2810,7 @@ function HackMatePage({ onGoToMyTeam }) {
                         </div>
                         <div>
                           <h3>{value(candidate.name)}</h3>
-                          <span>{value(candidate.email, "CampusCode student")}</span>
+                          <span>{value(candidate.campus_code_id, "CampusCode student")}{candidate.college_name ? ` · ${candidate.college_name}` : ""}</span>
                           {candidate.bio && <p>{candidate.bio}</p>}
                         </div>
                       </div>
@@ -2883,7 +2883,7 @@ function HackMatePage({ onGoToMyTeam }) {
             <button className="match-modal-close" onClick={() => setSelectedUser(null)}>×</button>
             <span>HACKMATE PROFILE</span>
             <h2>{value(selectedUser.name)}</h2>
-            <p>{value(selectedUser.email)}</p>
+            <p>{value(selectedUser.campus_code_id, "CampusCode student")}{selectedUser.college_name ? ` · ${selectedUser.college_name}` : ""}</p>
             <p>{value(selectedUser.bio, "No bio provided by this student.")}</p>
             <div className="match-skills">
               {(selectedUser.skills || []).map((skill) => <b key={skill}>{skill}</b>)}

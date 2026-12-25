@@ -107,6 +107,8 @@ export async function getTeamById(req, res) {
 
         u.name,
         u.email,
+        u.campus_code_id,
+        u.college_name,
         u.avatar_url,
         u.bio,
         u.skills,
@@ -148,19 +150,28 @@ export async function getTeamById(req, res) {
         leader: {
           id: team.leader_id,
           name: team.leader_name,
-          email: team.leader_email,
+          ...(userRole === "STUDENT"
+            ? {}
+            : { email: team.leader_email }),
         },
 
         organizer: {
           id: team.organizer_id,
           name: team.organizer_name,
-          email: team.organizer_email,
+          ...(userRole === "STUDENT"
+            ? {}
+            : { email: team.organizer_email }),
         },
 
         created_at: team.created_at,
         updated_at: team.updated_at,
 
-        members: membersResult.rows,
+        members:
+          userRole === "STUDENT"
+            ? membersResult.rows.map(
+                ({ email, ...member }) => member
+              )
+            : membersResult.rows,
         member_count: membersResult.rows.length,
       },
     });
@@ -1230,7 +1241,6 @@ export async function inviteMemberToTeam(req, res) {
       invite: {
         ...inviteResult.rows[0],
         invited_name: user.name,
-        invited_email: user.email,
         invited_campus_code_id: user.campus_code_id,
       },
 
@@ -1316,7 +1326,6 @@ export async function listTeamInvites(req, res) {
         ti.responded_at,
 
         u.name AS invited_name,
-        u.email AS invited_email,
         u.campus_code_id AS invited_campus_code_id
 
       FROM team_invites ti

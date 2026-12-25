@@ -386,7 +386,8 @@ export async function getMyTeam(req, res) {
       SELECT
         u.id,
         u.name,
-        u.email,
+        u.campus_code_id,
+        u.college_name,
         u.role AS user_role,
         u.avatar_url,
         u.bio,
@@ -416,7 +417,8 @@ export async function getMyTeam(req, res) {
       membersResult.rows.map((member) => ({
         id: member.id,
         name: member.name,
-        email: member.email,
+        campus_code_id: member.campus_code_id,
+        college_name: member.college_name,
         user_role: member.user_role,
         team_role: member.team_role,
         avatar_url: member.avatar_url,
@@ -518,7 +520,8 @@ export async function getMyTeammates(req, res) {
         SELECT
           u.id,
           u.name,
-          u.email,
+          u.campus_code_id,
+          u.college_name,
           u.role AS user_role,
           u.avatar_url,
           u.bio,
@@ -546,7 +549,8 @@ export async function getMyTeammates(req, res) {
         (member) => ({
           id: member.id,
           name: member.name,
-          email: member.email,
+          campus_code_id: member.campus_code_id,
+          college_name: member.college_name,
           user_role: member.user_role,
           team_role: member.team_role,
           avatar_url: member.avatar_url,

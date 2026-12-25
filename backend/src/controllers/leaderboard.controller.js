@@ -256,10 +256,17 @@ export async function getFinalLeaderboard(req, res) {
             leader: {
               id: row.leader_id,
               name: row.leader_name,
-              email: row.leader_email,
+              ...(userRole === "STUDENT"
+                ? {}
+                : { email: row.leader_email }),
             },
 
-            members: membersByTeam[row.team_id] || [],
+            members:
+              userRole === "STUDENT"
+                ? (membersByTeam[row.team_id] || []).map(
+                    ({ email, ...member }) => member
+                  )
+                : membersByTeam[row.team_id] || [],
           },
 
           score: Number(row.score),
