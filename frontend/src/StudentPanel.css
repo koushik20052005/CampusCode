@@ -6145,6 +6145,16 @@ body.quiz-taking .student-mobile-topbar {
 .adaption-r1-body input[type=email],.adaption-r1-body input:not([type=checkbox]){width:100%;box-sizing:border-box;padding:12px;border:1px solid #ddd;border-radius:8px}
 .adaption-r1-check{display:flex!important;gap:9px;align-items:flex-start;font-weight:500!important;line-height:1.45;cursor:pointer}
 .adaption-r1-check input[type=checkbox]{width:18px!important;height:18px!important;min-width:18px;flex:0 0 18px;padding:0!important;margin:2px 0 0!important;accent-color:#111;cursor:pointer}
+
+.adaption-pending-box{background:#fff7d6;border:1.5px solid #e5c84b;border-radius:16px;padding:16px 18px;margin:16px 0;color:#111}
+.adaption-pending-box strong{color:#111;font-size:16px}
+.adaption-r1-body .adaption-pending-box p{color:#111;font-weight:600;line-height:1.65;margin:8px 0 0}
+.adaption-pending-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.adaption-pending-chips span{background:#111;color:#fff;padding:7px 11px;border-radius:999px;font-size:13px;font-weight:700}
+.adaption-green-box{background:#eef7d8;border:1.5px solid #b9d97a;border-radius:16px;padding:16px 18px;margin:16px 0;color:#111}
+.adaption-green-box strong{color:#111;font-size:16px}
+.adaption-r1-body .adaption-green-box p{color:#111;font-weight:700;line-height:1.65;margin:8px 0 0}
+.adaption-r1-body .adaption-green-box .adaption-login-example{color:#111;font-weight:700;background:#fff;border:1px solid #cfe39a;border-radius:12px;padding:12px 14px;margin-top:12px}
 @media(max-width:640px){.adaption-r1-head{flex-direction:column;align-items:flex-start}.adaption-r1-body{padding:18px}.adaption-r1-body h3{font-size:22px}}
 
 /* Results / Leaderboard unpublished empty-state images (24 Dec 2026) */

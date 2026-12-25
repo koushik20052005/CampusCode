@@ -3997,12 +3997,15 @@ function AdaptionR1Card({hackathonId,email,setEmail,project,setProject,registere
   const [savingAdaption,setSavingAdaption]=useState(false);
   const [savedEmail,setSavedEmail]=useState("");
   const [saveError,setSaveError]=useState("");
+  const [pendingNames,setPendingNames]=useState(null);
   useEffect(() => {
     if (!hackathonId) return;
     let alive = true;
     apiFetch(`/hackathons/${encodeURIComponent(hackathonId)}/adaption/me`)
       .then((d) => {
-        if (!alive || !d?.done) return;
+        if (!alive) return;
+        if (Array.isArray(d?.team?.pending)) setPendingNames(d.team.pending.map((m) => m.name).filter(Boolean));
+        if (!d?.done) return;
         if (d.adaption_email) { setEmail(d.adaption_email); setSavedEmail(d.adaption_email.trim().toLowerCase()); }
         if (d.adaption_project_url) setProject(d.adaption_project_url);
         setRegistered(true);
@@ -4021,6 +4024,7 @@ function AdaptionR1Card({hackathonId,email,setEmail,project,setProject,registere
         body: JSON.stringify({ adaption_email: email.trim(), adaption_project_url: project.trim() || null, adaption_registered: registered }),
       });
       setSavedEmail(String(d.adaption_email || email.trim()).trim().toLowerCase());
+      if (Array.isArray(d?.team?.pending)) setPendingNames(d.team.pending.map((m) => m.name).filter(Boolean));
     } catch (e) { setSaveError(e.message || "Could not save. Try again."); }
     finally { setSavingAdaption(false); }
   };
@@ -4029,6 +4033,20 @@ function AdaptionR1Card({hackathonId,email,setEmail,project,setProject,registere
     <div className="adaption-r1-body">
       <h3>Register on Adaption Labs, claim <mark>500 credits</mark></h3>
       <p>Official Partner benefit for OpenVerse &apos;26 teams. Register through the link below so your sign-up and credits are tracked. Every student saves their own Adaption email — teammates can save here without entering the problem statement.</p>
+      {(pendingNames === null ? !isSaved : pendingNames.length > 0) && (
+        <div className="adaption-pending-box">
+          <strong>⚠ Adaption pending for your teammates</strong>
+          <p>Registering on Adaption alone is not enough. Each teammate must login to CampusCode with their own account, open Round 1 and click <b>SAVE ADAPTION</b>. Leader can submit only after everyone shows completed.</p>
+          {pendingNames?.length > 0 && <div className="adaption-pending-chips">{pendingNames.map((name) => <span key={name}>Pending: {name}</span>)}</div>}
+        </div>
+      )}
+      <div className="adaption-green-box">
+        <strong>How every teammate completes this</strong>
+        <p><b>Step 1:</b> Register on Adaption through the link below and verify your email.</p>
+        <p><b>Step 2:</b> Login to CampusCode with your own account.</p>
+        <p><b>Step 3:</b> Enter your Adaption email here, tick the box and click SAVE ADAPTION.</p>
+        <p className="adaption-login-example"><b>Teammate login example</b><br />Username: pavani@gmail.com<br />Password: pavani@gmail.com</p>
+      </div>
       <div className="adaption-r1-steps"><span><b>01</b> Open Adaption Labs</span><span><b>02</b> Create your account</span><span><b>03</b> Come back and save</span></div>
       <a className="adaption-r1-open" href="https://adaptionlabs.ai/app/auth/referral?ref=open-verse-26" target="_blank" rel="noreferrer">Open Adaption Labs ↗</a>
       <label>Adaption account email *</label>
