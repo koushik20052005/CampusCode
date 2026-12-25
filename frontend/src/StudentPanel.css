@@ -4859,11 +4859,12 @@ html, body, #root {
    Explicitly scoped so the acceptance control always receives CSS.
 ============================================================ */
 .student-agreement-backdrop{
-  position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;
+  position:fixed;inset:0;z-index:1200;display:flex;align-items:flex-start;justify-content:center;
+  overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
   padding:24px;background:rgba(17,17,17,.38);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
 }
 .student-agreement-modal{
-  position:relative;width:min(720px,calc(100vw - 40px));max-height:calc(100dvh - 48px);overflow-y:auto;
+  position:relative;width:min(720px,calc(100vw - 40px));max-height:calc(100dvh - 24px);overflow-y:auto;-webkit-overflow-scrolling:touch;margin:auto;
   padding:34px;border:1px solid #deded8;border-radius:22px;background:#fff;color:#111;
   box-shadow:0 30px 100px rgba(17,17,17,.22);
 }
@@ -4887,6 +4888,17 @@ html, body, #root {
 .student-agreement-check input:disabled{cursor:default;opacity:.9}
 .student-agreement-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}
 .student-agreement-actions .student-primary-btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+@media(max-width:640px){
+  .student-agreement-backdrop{padding:12px}
+  .student-agreement-modal{width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:20px;border-radius:16px}
+  .student-agreement-modal h2{font-size:28px;margin:8px 44px 8px 0}
+  .student-agreement-points{gap:8px;margin-top:16px}
+  .student-agreement-points>div{grid-template-columns:34px 1fr;gap:10px;padding:12px}
+  .student-agreement-points>div span{font-size:13px;line-height:1.5}
+  .student-agreement-check{position:sticky;bottom:132px;background:#f7f7f4}
+  .student-agreement-actions{position:sticky;bottom:0;background:#fff;padding:10px 0 2px;margin-top:12px}
+  .student-agreement-actions .student-primary-btn{flex:1}
+}
 .student-agreement-version{display:block;margin-top:13px;color:#999;font:500 10px 'DM Mono',monospace;letter-spacing:.04em}
 @media(max-width:620px){.student-agreement-backdrop{padding:12px}.student-agreement-modal{width:100%;max-height:calc(100dvh - 24px);padding:24px 18px;border-radius:18px}.student-agreement-points>div{grid-template-columns:34px 1fr}.student-agreement-actions{flex-direction:column}.student-agreement-actions button{width:100%}}
 
