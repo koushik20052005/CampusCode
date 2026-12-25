@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Trophy, Clock3, Users, FolderGit2, Send, Code2,
@@ -5120,8 +5121,14 @@ function StudentMilestoneOverlay({ milestone, onClose }) {
 function ParticipantAgreementModal({ open, hackathonName, accepted, onClose, onAccept }) {
   const [checked, setChecked] = useState(false);
   useEffect(() => { if (!open) setChecked(false); }, [open]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prevOverflow; };
+  }, [open]);
   if (!open) return null;
-  return (
+  return createPortal(
     <div className="student-agreement-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <section className="student-agreement-modal" role="dialog" aria-modal="true" aria-labelledby="agreement-title">
         <button type="button" className="student-agreement-close" onClick={onClose}>×</button>
@@ -5144,7 +5151,8 @@ function ParticipantAgreementModal({ open, hackathonName, accepted, onClose, onA
         </div>
         <small className="student-agreement-version">Agreement version 1.0 · Acceptance is stored for this hackathon on this device.</small>
       </section>
-    </div>
+    </div>,
+    document.body
   );
 }
 

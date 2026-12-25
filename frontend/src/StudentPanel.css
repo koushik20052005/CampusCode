@@ -4859,12 +4859,12 @@ html, body, #root {
    Explicitly scoped so the acceptance control always receives CSS.
 ============================================================ */
 .student-agreement-backdrop{
-  position:fixed;inset:0;z-index:1200;display:flex;align-items:flex-start;justify-content:center;
+  position:fixed;inset:0;z-index:3000;display:block;
   overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
   padding:24px;background:rgba(17,17,17,.38);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
 }
 .student-agreement-modal{
-  position:relative;width:min(720px,calc(100vw - 40px));max-height:calc(100dvh - 24px);overflow-y:auto;-webkit-overflow-scrolling:touch;margin:auto;
+  position:relative;width:min(720px,calc(100vw - 40px));max-height:calc(100dvh - 48px);overflow-y:auto;-webkit-overflow-scrolling:touch;margin:0 auto;
   padding:34px;border:1px solid #deded8;border-radius:22px;background:#fff;color:#111;
   box-shadow:0 30px 100px rgba(17,17,17,.22);
 }
@@ -4886,7 +4886,8 @@ html, body, #root {
 .student-agreement-check input:checked{background:#a7d94b;border-color:#8eb735}
 .student-agreement-check input:checked::after{content:'✓';position:absolute;inset:0;display:grid;place-items:center;color:#111;font:900 13px Inter,sans-serif}
 .student-agreement-check input:disabled{cursor:default;opacity:.9}
-.student-agreement-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}
+.student-agreement-check{position:sticky;bottom:76px;z-index:2}
+.student-agreement-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px;position:sticky;bottom:0;z-index:2;background:#fff;padding:10px 0 2px}
 .student-agreement-actions .student-primary-btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
 @media(max-width:640px){
   .student-agreement-backdrop{padding:12px}
