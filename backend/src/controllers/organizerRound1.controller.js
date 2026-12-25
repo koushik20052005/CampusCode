@@ -755,10 +755,13 @@ export async function analyzeRound1Submission(req, res) {
        STATUS
     ----------------------------------------------------- */
 
-    if (submission.status === "DRAFT" || submission.status === "PENDING_APPROVAL") {
+    // Organizer/admin may analyze or re-analyze any submitted
+    // Round 1 entry, including member-submitted entries still
+    // pending leader approval. Only drafts have nothing to score.
+    if (submission.status === "DRAFT") {
       return res.status(400).json({
         success: false,
-        message: "Only leader-approved submissions can be analyzed",
+        message: "Draft submissions cannot be analyzed",
       });
     }
 
