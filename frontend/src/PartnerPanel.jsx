@@ -198,7 +198,6 @@ export default function PartnerPanel() {
   );
 
   const fmtDate = (v) => v ? new Date(v).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—";
-  const subStatus = (x) => x.decision || x.ai_recommendation || x.status || "SUBMITTED";
   const subSnippet = (x) => (x.problem_statement || x.project_description || x.pdf_file_name || x.github_url || x.demo_url || "Submission received").replace(/\s+/g, " ").slice(0, 140);
   const breakdown = (x) => [["Theme", x.theme_fit_score, 30], ["Innovation", x.innovation_score, 25], ["Feasibility", x.feasibility_score, 25], ["Clarity", x.clarity_score, 20]].filter(([, v]) => v !== null && v !== undefined);
   const linkRow = (label, url) => url ? <p key={label} className="ps-link"><b>{label}:</b> <a href={url} target="_blank" rel="noreferrer">{url} ↗</a></p> : null;
@@ -209,7 +208,7 @@ export default function PartnerPanel() {
       <div className="partner-card-head ps-detail-head">
         <div><span className="partner-eyebrow">Round {subRound} · {partner.assignedEvent?.title}</span><h2>{selectedSub.team_name}</h2>
         <p className="partner-muted">Submitted {fmtDate(selectedSub.submitted_at)} · {(selectedSub.members || []).length} members</p></div>
-        <div className="ps-score-box"><b>{selectedSub.ai_score !== null && selectedSub.ai_score !== undefined ? Math.round(Number(selectedSub.ai_score)) : "—"}</b><span>{subRound === 3 ? "SCORE" : "AI SCORE"}</span><em>{subStatus(selectedSub)}</em></div>
+        <div className="ps-score-box"><b>{selectedSub.ai_score !== null && selectedSub.ai_score !== undefined ? Math.round(Number(selectedSub.ai_score)) : "—"}</b><span>{subRound === 3 ? "SCORE" : "AI SCORE"}</span></div>
       </div>
       {(selectedSub.problem_statement || selectedSub.project_description) && (<><h3 className="ps-h">{subRound === 1 ? "Problem & Solution" : "Project Description"}</h3><p className="ps-body">{selectedSub.problem_statement || selectedSub.project_description}</p></>)}
       {linkRow("GitHub", selectedSub.github_url)}{linkRow("Live Demo", selectedSub.demo_url)}{linkRow(subRound === 2 ? "PPT / PDF" : "PDF", selectedSub.pdf_url)}
@@ -233,7 +232,6 @@ export default function PartnerPanel() {
           <button key={x.id} className="ps-card" onClick={() => setSelectedSub(x)}>
             <div className="ps-card-main"><b>{x.team_name}</b><p>{subSnippet(x)}</p><small>{(x.members || []).length} members · Submitted {fmtDate(x.submitted_at)}</small></div>
             <div className="ps-score-box small"><b>{x.ai_score !== null && x.ai_score !== undefined ? Math.round(Number(x.ai_score)) : "—"}</b><span>{subRound === 3 ? "SCORE" : "AI SCORE"}</span></div>
-            <span className="ps-status">{subStatus(x)}</span>
           </button>))}</div>
       )}
       <p className="partner-muted small">Showing up to 50 teams. Click a team to view the full submission.</p>
