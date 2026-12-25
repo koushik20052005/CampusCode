@@ -1,10 +1,11 @@
 import express from "express";
 import { requireAuth, requireRole } from "../middleware/auth.middleware.js";
-import { listPartners, createPartner, updatePartner, deletePartner, createPartnerAccount, resetPartnerAccount, partnerLogin, requirePartner, partnerMe, partnerStudents } from "../controllers/partner.controller.js";
+import { listPartners, createPartner, updatePartner, deletePartner, createPartnerAccount, resetPartnerAccount, partnerLogin, requirePartner, partnerMe, partnerStudents, partnerSubmissions } from "../controllers/partner.controller.js";
 const router=express.Router();
 router.post("/login",partnerLogin);
 router.get("/me",requirePartner,partnerMe);
 router.get("/me/students",requirePartner,partnerStudents);
+router.get("/me/submissions",requirePartner,partnerSubmissions);
 router.get("/",requireAuth,requireRole("ORGANIZER","ADMIN"),listPartners);
 router.post("/",requireAuth,requireRole("ORGANIZER","ADMIN"),createPartner);
 router.put("/:id",requireAuth,requireRole("ORGANIZER","ADMIN"),updatePartner);

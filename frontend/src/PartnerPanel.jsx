@@ -18,6 +18,7 @@ async function partnerFetch(path, options = {}) {
 const NAV = [
   ["overview", "Overview", "◈"],
   ["students", "Students & Teams", "◎"],
+  ["submissions", "Submissions", "▦"],
   ["contribution", "Your Contribution", "♥"],
   ["rounds", "Rounds", "◐"],
   ["leaderboard", "Leaderboard", "★"],
@@ -65,6 +66,13 @@ export default function PartnerPanel() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(!!localStorage.getItem("partnerToken"));
+  const [subs, setSubs] = useState([]);
+  const [subCounts, setSubCounts] = useState({ 1: 0, 2: 0, 3: 0 });
+  const [subRound, setSubRound] = useState(1);
+  const [subSearch, setSubSearch] = useState("");
+  const [subLoading, setSubLoading] = useState(false);
+  const [subError, setSubError] = useState("");
+  const [selectedSub, setSelectedSub] = useState(null);
 
   async function loadDashboard() {
     const me = await partnerFetch("/partners/me");
@@ -76,6 +84,18 @@ export default function PartnerPanel() {
     if (!localStorage.getItem("partnerToken")) return;
     loadDashboard().catch(() => { localStorage.removeItem("partnerToken"); }).finally(() => setChecking(false));
   }, []);
+
+  useEffect(() => {
+    if (!partner || section !== "submissions") return;
+    const t = setTimeout(() => {
+      setSubLoading(true); setSubError("");
+      partnerFetch(`/partners/me/submissions?round=${subRound}&limit=50&search=${encodeURIComponent(subSearch.trim())}`)
+        .then((d) => { setSubs(d.submissions || []); if (d.counts) setSubCounts(d.counts); })
+        .catch((e) => setSubError(e.message))
+        .finally(() => setSubLoading(false));
+    }, 300);
+    return () => clearTimeout(t);
+  }, [partner, section, subRound, subSearch]);
 
   async function onLogin(e) {
     e.preventDefault(); setError(""); setLoading(true);
@@ -177,6 +197,49 @@ export default function PartnerPanel() {
     </section>
   );
 
+  const fmtDate = (v) => v ? new Date(v).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—";
+  const subStatus = (x) => x.decision || x.ai_recommendation || x.status || "SUBMITTED";
+  const subSnippet = (x) => (x.problem_statement || x.project_description || x.pdf_file_name || x.github_url || x.demo_url || "Submission received").replace(/\s+/g, " ").slice(0, 140);
+  const breakdown = (x) => [["Theme", x.theme_fit_score, 30], ["Innovation", x.innovation_score, 25], ["Feasibility", x.feasibility_score, 25], ["Clarity", x.clarity_score, 20]].filter(([, v]) => v !== null && v !== undefined);
+  const linkRow = (label, url) => url ? <p key={label} className="ps-link"><b>{label}:</b> <a href={url} target="_blank" rel="noreferrer">{url} ↗</a></p> : null;
+
+  const submissionsView = selectedSub ? (
+    <section className="partner-card anim-in">
+      <button className="partner-btn light" onClick={() => setSelectedSub(null)}>← Back to submissions</button>
+      <div className="partner-card-head ps-detail-head">
+        <div><span className="partner-eyebrow">Round {subRound} · {partner.assignedEvent?.title}</span><h2>{selectedSub.team_name}</h2>
+        <p className="partner-muted">Submitted {fmtDate(selectedSub.submitted_at)} · {(selectedSub.members || []).length} members</p></div>
+        <div className="ps-score-box"><b>{selectedSub.ai_score !== null && selectedSub.ai_score !== undefined ? Math.round(Number(selectedSub.ai_score)) : "—"}</b><span>{subRound === 3 ? "SCORE" : "AI SCORE"}</span><em>{subStatus(selectedSub)}</em></div>
+      </div>
+      {(selectedSub.problem_statement || selectedSub.project_description) && (<><h3 className="ps-h">{subRound === 1 ? "Problem & Solution" : "Project Description"}</h3><p className="ps-body">{selectedSub.problem_statement || selectedSub.project_description}</p></>)}
+      {linkRow("GitHub", selectedSub.github_url)}{linkRow("Live Demo", selectedSub.demo_url)}{linkRow(subRound === 2 ? "PPT / PDF" : "PDF", selectedSub.pdf_url)}
+      {selectedSub.pdf_file_name && <p className="ps-link"><b>File:</b> {selectedSub.pdf_file_name}</p>}
+      <h3 className="ps-h">Team Members</h3>
+      <div className="ps-members">{(selectedSub.members || []).map((m, i) => <span key={i} className="partner-chip soft">{m.name}{m.cc_id ? ` · ${m.cc_id}` : ""}{m.role === "LEADER" ? " · Leader" : ""}</span>)}</div>
+      {breakdown(selectedSub).length > 0 && (<><h3 className="ps-h">AI Evaluation</h3><div className="ps-breakdown">{breakdown(selectedSub).map(([k, v, max]) => <article key={k}><span>{k}</span><b>{v}/{max}</b></article>)}</div></>)}
+      {selectedSub.ai_feedback && (<><h3 className="ps-h">AI Feedback</h3><p className="ps-body">{selectedSub.ai_feedback}</p></>)}
+    </section>
+  ) : (
+    <section className="partner-card anim-in">
+      <div className="partner-card-head"><div><span className="partner-eyebrow">{partner.assignedEvent?.title} · Read-only</span><h2>Submissions</h2></div>
+      <input className="partner-search" value={subSearch} onChange={(e) => setSubSearch(e.target.value)} placeholder="Search team…" /></div>
+      <div className="ps-rounds">{[[1, "Round 1 · Idea"], [2, "Round 2 · PPT / Prototype"], [3, "Round 3 · Demo"]].map(([r, label]) => (
+        <button key={r} className={subRound === r ? "active" : ""} onClick={() => setSubRound(r)}>{label}<span>{subCounts[r] ?? 0} teams</span></button>))}</div>
+      {subError && <div className="partner-error">{subError}</div>}
+      {subLoading ? <p className="partner-muted">Loading submissions…</p> : !subs.length ? (
+        <div className="empty-state"><div className="empty-icon">▦</div><p>No Round {subRound} submissions yet{subSearch ? " for this search" : ""}.</p></div>
+      ) : (
+        <div className="ps-list">{subs.map((x) => (
+          <button key={x.id} className="ps-card" onClick={() => setSelectedSub(x)}>
+            <div className="ps-card-main"><b>{x.team_name}</b><p>{subSnippet(x)}</p><small>{(x.members || []).length} members · Submitted {fmtDate(x.submitted_at)}</small></div>
+            <div className="ps-score-box small"><b>{x.ai_score !== null && x.ai_score !== undefined ? Math.round(Number(x.ai_score)) : "—"}</b><span>{subRound === 3 ? "SCORE" : "AI SCORE"}</span></div>
+            <span className="ps-status">{subStatus(x)}</span>
+          </button>))}</div>
+      )}
+      <p className="partner-muted small">Showing up to 50 teams. Click a team to view the full submission.</p>
+    </section>
+  );
+
   return (
     <div className="partner-shell">
       <aside className={`partner-sidebar ${menuOpen ? "open" : ""}`}>
@@ -229,6 +292,7 @@ export default function PartnerPanel() {
           </>
         )}
         {section === "students" && studentsTable}
+        {section === "submissions" && submissionsView}
         {section === "contribution" && contribution}
         {section === "rounds" && (
           <section className="partner-card anim-in"><div className="partner-card-head"><div><span className="partner-eyebrow">{partner.assignedEvent?.title}</span><h2>Rounds</h2></div></div>

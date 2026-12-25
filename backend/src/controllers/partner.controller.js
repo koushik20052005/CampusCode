@@ -106,3 +106,41 @@ export async function partnerStudents(req,res){try{const a=req.partner;if(!a.ass
   WHERE hp.hackathon_id=$1 AND hp.status<>'WITHDRAWN' ORDER BY team_name NULLS LAST,u.name`,[a.assigned_event_id]);
  res.json({success:true,event:{id:a.assigned_event_id,title:a.assigned_event_title},count:rows.length,students:rows});
 }catch(e){console.error(e);res.status(500).json({success:false,message:"Could not load students."});}}
+
+export async function partnerSubmissions(req,res){try{const a=req.partner;
+ if(!a.assigned_event_id)return res.json({success:true,submissions:[],count:0,counts:{1:0,2:0,3:0}});
+ const round=[1,2,3].includes(Number(req.query.round))?Number(req.query.round):1;
+ const limit=Math.min(50,Math.max(1,Number(req.query.limit)||50));
+ const offset=Math.max(0,Number(req.query.offset)||0);
+ const search=String(req.query.search||"").trim().slice(0,100);
+ const members=`COALESCE((SELECT json_agg(json_build_object('name',u.name,'cc_id',u.campus_code_id,'college_name',u.college_name,'role',CASE WHEN u.id=t.leader_id THEN 'LEADER' ELSE COALESCE(tm.role,'MEMBER') END) ORDER BY (u.id=t.leader_id) DESC,u.name)
+   FROM team_members tm JOIN users u ON u.id=tm.user_id WHERE tm.team_id=t.id),'[]') AS members`;
+ let sql;
+ if(round===1)sql=`SELECT s.id,s.team_id,t.name AS team_name,s.status,s.submitted_at,s.problem_statement,s.github_url,s.demo_url,s.pdf_url,
+   s.ai_score,s.ai_recommendation,s.ai_feedback,s.score_breakdown,s.theme_fit_score,s.innovation_score,s.feasibility_score,s.clarity_score,
+   d.decision,${members}
+   FROM round1_submissions s JOIN teams t ON t.id=s.team_id
+   LEFT JOIN round1_decisions d ON d.hackathon_id=s.hackathon_id AND d.team_id=s.team_id
+   WHERE s.hackathon_id=$1 AND ($2='' OR t.name ILIKE '%'||$2||'%')
+   ORDER BY s.ai_score DESC NULLS LAST,s.submitted_at DESC NULLS LAST LIMIT $3 OFFSET $4`;
+ else if(round===2)sql=`SELECT s.id,s.team_id,t.name AS team_name,s.status,s.submitted_at,s.github_url,s.pdf_url,s.pdf_file_name,s.demo_url,
+   ai.overall_score AS ai_score,ai.recommendation AS ai_recommendation,ai.feedback AS ai_feedback,ai.score_breakdown,
+   ai.theme_fit_score,ai.innovation_score,ai.feasibility_score,ai.clarity_score,d.decision,${members}
+   FROM round2_submissions s JOIN teams t ON t.id=s.team_id
+   LEFT JOIN round2_ai_analysis ai ON ai.round2_submission_id=s.id
+   LEFT JOIN round2_decisions d ON d.hackathon_id=s.hackathon_id AND d.team_id=s.team_id
+   WHERE s.hackathon_id=$1 AND ($2='' OR t.name ILIKE '%'||$2||'%')
+   ORDER BY ai.overall_score DESC NULLS LAST,s.submitted_at DESC NULLS LAST LIMIT $3 OFFSET $4`;
+ else sql=`SELECT s.id,s.team_id,t.name AS team_name,s.status,s.submitted_at,s.github_url,s.demo_url,s.pdf_url,s.project_description,
+   s.score AS ai_score,s.decision,${members}
+   FROM round3_submissions s JOIN teams t ON t.id=s.team_id
+   WHERE s.hackathon_id=$1 AND ($2='' OR t.name ILIKE '%'||$2||'%')
+   ORDER BY s.score DESC NULLS LAST,s.submitted_at DESC NULLS LAST LIMIT $3 OFFSET $4`;
+ const{rows}=await pool.query(sql,[a.assigned_event_id,search,limit,offset]);
+ const counts=await pool.query(`SELECT
+   (SELECT COUNT(*)::int FROM round1_submissions WHERE hackathon_id=$1) AS r1,
+   (SELECT COUNT(*)::int FROM round2_submissions WHERE hackathon_id=$1) AS r2,
+   (SELECT COUNT(*)::int FROM round3_submissions WHERE hackathon_id=$1) AS r3`,[a.assigned_event_id]);
+ res.json({success:true,event:{id:a.assigned_event_id,title:a.assigned_event_title},round,count:rows.length,
+   counts:{1:counts.rows[0].r1,2:counts.rows[0].r2,3:counts.rows[0].r3},submissions:rows});
+}catch(e){console.error(e);res.status(500).json({success:false,message:"Could not load submissions."});}}
