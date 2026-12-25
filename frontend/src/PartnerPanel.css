@@ -166,3 +166,5 @@
 .ps-members{display:flex;gap:8px;flex-wrap:wrap}
 .ps-breakdown{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.ps-breakdown article{background:#fafaf7;border:1px solid #e5e5dc;border-radius:14px;padding:14px}.ps-breakdown span{color:#888;font-size:13px}.ps-breakdown b{display:block;font-size:24px;margin-top:4px}
 @media(max-width:640px){.ps-card{flex-wrap:wrap}.ps-breakdown{grid-template-columns:repeat(2,1fr)}}
+
+.mou-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px;align-items:center}.mou-actions .partner-btn{text-decoration:none;cursor:pointer}.mou-upload{display:inline-flex;align-items:center}

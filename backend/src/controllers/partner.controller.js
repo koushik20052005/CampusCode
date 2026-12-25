@@ -19,7 +19,7 @@ function parsePartner(body,partial=false){const o={};
  if(body.contribution!==undefined)o.contribution=String(body.contribution||"").trim().slice(0,1000)||null;
  return o;}
 async function canManageEvent(req,eventId){if(!eventId)return req.user.role==="ADMIN"||req.user.role==="ORGANIZER";if(req.user.role==="ADMIN")return true;const{rows}=await pool.query(`SELECT organizer_id FROM hackathons WHERE id=$1`,[eventId]);return rows[0]&&String(rows[0].organizer_id)===String(req.user.id);}
-async function loadPartner(req,id){const{rows}=await pool.query(`SELECT p.*,h.title AS assigned_event_title,h.organizer_id FROM partners p LEFT JOIN hackathons h ON h.id=p.assigned_event_id WHERE p.id=$1`,[id]);const p=rows[0];if(!p)return null;const ok=req.user.role==="ADMIN"||String(p.created_by)===String(req.user.id)||String(p.organizer_id)===String(req.user.id)||(!p.created_by&&!p.organizer_id);return ok?p:"FORBIDDEN";}
+async function loadPartner(req,id){const{rows}=await pool.query(`SELECT p.*,h.title AS assigned_event_title,m.file_name AS mou_file_name,m.uploaded_at AS mou_uploaded_at,h.organizer_id FROM partners p LEFT JOIN hackathons h ON h.id=p.assigned_event_id WHERE p.id=$1`,[id]);const p=rows[0];if(!p)return null;const ok=req.user.role==="ADMIN"||String(p.created_by)===String(req.user.id)||String(p.organizer_id)===String(req.user.id)||(!p.created_by&&!p.organizer_id);return ok?p:"FORBIDDEN";}
 async function syncSponsorCard(p){if(!p.assigned_event_id||!p.website_url)return;const prizeText=(p.prizes||[]).join(" · ").slice(0,500)||p.contribution;
  await pool.query(`INSERT INTO hackathon_sponsors(hackathon_id,name,logo_url,website_url,prize_text,sort_order,partner_id,category,prizes)
  VALUES($1,$2,$3,$4,$5,10,$6,$7,$8::jsonb)
@@ -27,9 +27,9 @@ async function syncSponsorCard(p){if(!p.assigned_event_id||!p.website_url)return
  [p.assigned_event_id,p.name,p.logo_url,p.website_url,prizeText,p.id,p.category,JSON.stringify(p.prizes||[])]);}
 
 export async function listPartners(req,res){try{
- const{rows}=await pool.query(`SELECT p.*,h.title AS assigned_event_title,
+ const{rows}=await pool.query(`SELECT p.*,h.title AS assigned_event_title,m.file_name AS mou_file_name,m.uploaded_at AS mou_uploaded_at,
   COALESCE((SELECT json_agg(json_build_object('id',a.id,'partner_login_id',a.partner_login_id,'name',a.name,'email',a.email,'category',a.category,'assigned_event_id',a.assigned_event_id,'is_active',a.is_active,'totp_enabled',a.totp_enabled,'last_login_at',a.last_login_at) ORDER BY a.created_at) FROM partner_accounts a WHERE a.partner_id=p.id),'[]') AS accounts
-  FROM partners p LEFT JOIN hackathons h ON h.id=p.assigned_event_id
+  FROM partners p LEFT JOIN hackathons h ON h.id=p.assigned_event_id LEFT JOIN partner_mou_uploads m ON m.partner_id=p.id
   WHERE $1='ADMIN' OR p.created_by=$2 OR h.organizer_id=$2 OR (p.created_by IS NULL AND h.organizer_id IS NULL)
   ORDER BY p.created_at DESC`,[req.user.role,req.user.id]);
  const sponsors=await pool.query(`SELECT s.*,h.title AS event_title FROM hackathon_sponsors s JOIN hackathons h ON h.id=s.hackathon_id WHERE $1='ADMIN' OR h.organizer_id=$2 ORDER BY h.title,s.sort_order`,[req.user.role,req.user.id]);
@@ -144,3 +144,34 @@ export async function partnerSubmissions(req,res){try{const a=req.partner;
  res.json({success:true,event:{id:a.assigned_event_id,title:a.assigned_event_title},round,count:rows.length,
    counts:{1:counts.rows[0].r1,2:counts.rows[0].r2,3:counts.rows[0].r3},submissions:rows});
 }catch(e){console.error(e);res.status(500).json({success:false,message:"Could not load submissions."});}}
+
+// ---- Partner MoU: download draft (public PDF) + signed re-upload ----
+export async function partnerMouStatus(req,res){try{
+ const{rows}=await pool.query(`SELECT file_name,file_size,uploaded_at FROM partner_mou_uploads WHERE partner_id=$1`,[req.partner.partner_id]);
+ res.json({success:true,status:rows.length?"SIGNED_UPLOADED":"PENDING_SIGNATURE",signed:rows[0]||null,downloadUrl:"/campuscode-nexuscode-mou.pdf"});
+}catch(e){console.error(e);res.status(500).json({success:false,message:"Could not load MoU status."});}}
+
+export async function partnerMouUpload(req,res){try{
+ const buf=Buffer.isBuffer(req.body)?req.body:null;
+ if(!buf||!buf.length)return res.status(400).json({success:false,message:"Choose a signed PDF to upload."});
+ if(buf.length>10*1024*1024)return res.status(400).json({success:false,message:"PDF must be 10MB or smaller."});
+ if(buf.subarray(0,4).toString()!=="%PDF")return res.status(400).json({success:false,message:"Only PDF files are allowed."});
+ const name=String(req.headers["x-file-name"]||"signed-mou.pdf").slice(0,255).replace(/[^\w. -]/g,"_");
+ const{rows}=await pool.query(`INSERT INTO partner_mou_uploads(partner_id,partner_account_id,file_name,mime_type,file_data,file_size,uploaded_at)
+  VALUES($1,$2,$3,'application/pdf',$4,$5,NOW())
+  ON CONFLICT(partner_id) DO UPDATE SET partner_account_id=EXCLUDED.partner_account_id,file_name=EXCLUDED.file_name,file_data=EXCLUDED.file_data,file_size=EXCLUDED.file_size,uploaded_at=NOW()
+  RETURNING file_name,file_size,uploaded_at`,[req.partner.partner_id,req.partner.id,name,buf,buf.length]);
+ res.json({success:true,status:"SIGNED_UPLOADED",signed:rows[0],message:"Signed MoU uploaded."});
+}catch(e){console.error(e);res.status(500).json({success:false,message:"Could not upload signed MoU."});}}
+
+async function sendSignedMou(res,partnerId){const{rows}=await pool.query(`SELECT file_name,file_data FROM partner_mou_uploads WHERE partner_id=$1`,[partnerId]);
+ if(!rows.length)return res.status(404).json({success:false,message:"Signed MoU not uploaded yet."});
+ res.setHeader("Content-Type","application/pdf");
+ res.setHeader("Content-Disposition",`attachment; filename="${rows[0].file_name.replace(/"/g,"")}"`);
+ return res.send(rows[0].file_data);}
+export async function partnerMouDownloadSigned(req,res){try{await sendSignedMou(res,req.partner.partner_id);}catch(e){console.error(e);res.status(500).json({success:false,message:"Could not download signed MoU."});}}
+export async function organizerMouDownloadSigned(req,res){try{
+ const p=await loadPartner(req,req.params.id);if(!p)return res.status(404).json({success:false,message:"Partner not found"});
+ if(p==="FORBIDDEN")return res.status(403).json({success:false,message:"Not your partner."});
+ await sendSignedMou(res,p.id);
+}catch(e){console.error(e);res.status(500).json({success:false,message:"Could not download signed MoU."});}}

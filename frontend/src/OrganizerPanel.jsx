@@ -6143,6 +6143,7 @@ function PartnersSponsors({ hackathons }) {
   const remove=async(p)=>{if(!window.confirm(`Remove ${p.name}?`))return;try{await apiFetch(`/partners/${p.id}`,{method:"DELETE"});await load();}catch(e){setErr(e.message);}};
   const createAccount=async(p)=>{setErr("");setCreds(null);try{const d=await apiFetch(`/partners/${p.id}/accounts`,{method:"POST",body:JSON.stringify({name:p.contact_name||p.name,email:p.contact_email||""})});setCreds({...d.credentials,partner:p.name});await load();}catch(e){setErr(e.message+" — add contact email first, then create ID/pass.");}};
   const resetAccount=async(p,a)=>{try{const d=await apiFetch(`/partners/${p.id}/accounts/${a.id}/reset`,{method:"POST",body:"{}"});setCreds({...d.credentials,partner:p.name});}catch(e){setErr(e.message);}};
+  const downloadSignedMou=async(p)=>{try{const token=localStorage.getItem("token")||localStorage.getItem("campuscode_token")||"";const res=await fetch(`${API_BASE_URL}/partners/${p.id}/mou/signed`,{headers:token?{Authorization:`Bearer ${token}`}:{}});if(!res.ok)throw new Error("Signed MoU not uploaded yet.");const url=URL.createObjectURL(await res.blob());const a=document.createElement("a");a.href=url;a.download=p.mou_file_name||"signed-mou.pdf";a.click();URL.revokeObjectURL(url);}catch(e){setErr(e.message);}};
   const F=(k,label,ph,type="text")=>(<label className="partner-field"><span>{label}</span><input className="org-input" type={type} value={form[k]} placeholder={ph} onChange={e=>setForm({...form,[k]:e.target.value})} /></label>);
   return (<div className="org-stack">
     <Panel eyebrow="Partners / Sponsors" title="Partners & Sponsors" description="Add partners/sponsors, prizes list, assigned event only access, and create partner ID + password + 2FA key from backend.">
@@ -6178,6 +6179,7 @@ function PartnersSponsors({ hackathons }) {
         <div className="partner-main"><b>{p.name}</b> <span className="partner-chip">{p.category} Sponsor</span> <span className="partner-chip alt">{p.source||"Created from backend"}</span>
           <p>{p.contact_name||"—"}{p.contact_email?` · ${p.contact_email}`:""} · Assigned: {p.assigned_event_title||"No event"} · Upcoming planning: 1</p>
           {(p.prizes||[]).length>0&&<ul>{p.prizes.map((x,i)=><li key={i}>{x}</li>)}</ul>}
+          <p className="partner-note">MoU: <b>{p.mou_uploaded_at?"✓ Signed uploaded":"◐ Pending signature"}</b>{p.mou_uploaded_at?` · ${p.mou_file_name} · ${new Date(p.mou_uploaded_at).toLocaleString("en-IN")}`:""} {p.mou_uploaded_at&&<button className="outline-btn" onClick={()=>downloadSignedMou(p)}>Download signed MoU</button>}</p>
           {(p.accounts||[]).map(a=><p key={a.id} className="partner-note">ID: <code>{a.partner_login_id}</code> · {a.email} · 2FA {a.totp_enabled?"on":"off"} <button className="outline-btn" onClick={()=>resetAccount(p,a)}>Reset pass + 2FA</button></p>)}
         </div>
         <div className="partner-btns"><button className="primary-btn" onClick={()=>createAccount(p)}>Create ID / Pass / 2FA</button>

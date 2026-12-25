@@ -73,6 +73,9 @@ export default function PartnerPanel() {
   const [subLoading, setSubLoading] = useState(false);
   const [subError, setSubError] = useState("");
   const [selectedSub, setSelectedSub] = useState(null);
+  const [mou, setMou] = useState(null);
+  const [mouMsg, setMouMsg] = useState("");
+  const [mouBusy, setMouBusy] = useState(false);
 
   async function loadDashboard() {
     const me = await partnerFetch("/partners/me");
@@ -96,6 +99,32 @@ export default function PartnerPanel() {
     }, 300);
     return () => clearTimeout(t);
   }, [partner, section, subRound, subSearch]);
+
+  useEffect(() => {
+    if (!partner || section !== "mou") return;
+    partnerFetch("/partners/me/mou").then(setMou).catch((e) => setMouMsg(e.message));
+  }, [partner, section]);
+
+  async function uploadSignedMou(file) {
+    if (!file) return;
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) { setMouMsg("Only PDF files are allowed."); return; }
+    if (file.size > 10 * 1024 * 1024) { setMouMsg("PDF must be 10MB or smaller."); return; }
+    setMouBusy(true); setMouMsg("");
+    try {
+      const token = localStorage.getItem("partnerToken");
+      const res = await fetch(`${API_BASE_URL}/partners/me/mou/upload`, { method: "POST", headers: { "Content-Type": "application/pdf", "x-file-name": file.name, Authorization: `Bearer ${token}` }, body: file });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.message || "Upload failed.");
+      setMou({ status: "SIGNED_UPLOADED", signed: data.signed }); setMouMsg("Signed MoU uploaded ✓");
+    } catch (e) { setMouMsg(e.message); } finally { setMouBusy(false); }
+  }
+  async function downloadSignedMou() {
+    const token = localStorage.getItem("partnerToken");
+    const res = await fetch(`${API_BASE_URL}/partners/me/mou/signed`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) { setMouMsg("Signed MoU not uploaded yet."); return; }
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a"); a.href = url; a.download = mou?.signed?.file_name || "signed-mou.pdf"; a.click(); URL.revokeObjectURL(url);
+  }
 
   async function onLogin(e) {
     e.preventDefault(); setError(""); setLoading(true);
@@ -305,13 +334,23 @@ export default function PartnerPanel() {
         )}
         {section === "mou" && (
           <section className="partner-card anim-in">
-            <div className="partner-card-head"><div><span className="partner-eyebrow">Agreement</span><h2>MoU &amp; Agreement</h2></div><span className="partner-chip warn">◐ Awaiting signature</span></div>
-            <div className="mou-status"><div className="mou-icon">▤</div><div><b>Your MoU is awaiting signature</b><p>Complete it to lock your partner benefits for {partner.assignedEvent?.title}.</p></div></div>
+            <div className="partner-card-head"><div><span className="partner-eyebrow">Agreement</span><h2>MoU &amp; Agreement</h2></div>
+            <span className={`partner-chip ${mou?.status === "SIGNED_UPLOADED" ? "" : "warn"}`}>{mou?.status === "SIGNED_UPLOADED" ? "✓ Signed uploaded" : "◐ Pending signature"}</span></div>
+            <div className="mou-status"><div className="mou-icon">▤</div><div>
+              <b>{mou?.status === "SIGNED_UPLOADED" ? "Signed MoU received" : "Your MoU is ready to sign"}</b>
+              <p>{mou?.signed ? `${mou.signed.file_name} · uploaded ${new Date(mou.signed.uploaded_at).toLocaleString("en-IN")}` : `Download the MoU, sign it, and re-upload the signed PDF for ${partner.assignedEvent?.title}.`}</p></div></div>
             <div className="mou-steps">
-              {[["1", "Organizer uploads draft", "CampusCode shares the MoU draft"], ["2", "You sign & re-upload", "Sign and upload the copy"], ["3", "Organizer verifies", "Status turns signed & verified"]].map(([n, t, d], i) => (
+              {[["1", "Download MoU", "CampusCode × NexusCode MoU PDF"], ["2", "Sign it", "Sign on the signature space"], ["3", "Re-upload signed PDF", "PDF only, max 10MB"]].map(([n, t, d], i) => (
                 <article key={n} className={`mou-step ${i === 0 ? "current" : ""} anim-in`} style={{ animationDelay: `${i * 0.1}s` }}><span>{n}</span><h3>{t}</h3><p>{d}</p></article>))}
             </div>
-            <p className="partner-muted">Contact CampusCode to complete your MoU.</p></section>
+            <div className="mou-actions">
+              <a className="partner-btn" href="/campuscode-nexuscode-mou.pdf" download="CampusCode-NexusCode-MoU.pdf">⬇ Download MoU</a>
+              <label className="partner-btn light mou-upload">{mouBusy ? "Uploading…" : mou?.status === "SIGNED_UPLOADED" ? "Re-upload signed PDF" : "⬆ Upload signed PDF"}
+                <input type="file" accept="application/pdf,.pdf" hidden disabled={mouBusy} onChange={(e) => uploadSignedMou(e.target.files?.[0])} /></label>
+              {mou?.status === "SIGNED_UPLOADED" && <button className="partner-btn light" onClick={downloadSignedMou}>Download signed copy</button>}
+            </div>
+            {mouMsg && <p className="partner-muted">{mouMsg}</p>}
+          </section>
         )}
         {section === "profile" && (
           <section className="partner-card anim-in">
