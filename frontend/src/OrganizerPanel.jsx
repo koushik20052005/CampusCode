@@ -141,6 +141,7 @@ const NAV = [
   ["invite-codes", "Invite Codes", Code2],
   ["participants", "Participants", Users],
   ["adaption", "Adaption", Award],
+  ["mail-dashboard", "Mail Dashboard", Send],
   ["partners", "Partners / Sponsors", Award],
   ["teams", "Teams", Users],
   ["submissions", "Submissions", Send],
@@ -424,6 +425,10 @@ function OrganizerPanel({
                 />
               )}
 
+              {section === "mail-dashboard" && (
+                <MailDashboard hackathon={selected} hackathons={hackathons} selectedId={selectedId} setSelectedId={setSelectedId} />
+              )}
+
               {section === "teams" && (
                 <Teams
                   hackathon={selected}
@@ -623,6 +628,7 @@ function OrganizerHero({ section, user, onCreate }) {
     create: ["Event operations", "Create a clean hackathon draft."],
     rounds: ["Round control", "Run your competition manually."],
     participants: ["Participants", "See who registered for your events."],
+    "mail-dashboard": ["Mail Dashboard", "Send announcements to the right students, safely."],
     adaption: ["Adaption Labs", "Who registered on Adaption — done vs pending, every student."],
     teams: ["Teams", "Track team formation and status."],
     projects: ["Projects", "Explore what teams are building."],
@@ -723,6 +729,130 @@ function Loading() {
   return (
     <div className="org-loading campuscode-panel-loader">
       <CampusCodeLoader fullScreen={false} text="Loading" subtext="Syncing live data" />
+    </div>
+  );
+}
+
+const MAIL_AUDIENCES = [
+  ["all", "All Students"], ["leaders", "Team Leaders"], ["members", "Members"],
+  ["r1_submitted", "R1 Submitted"], ["not_submitted", "Not Submitted"],
+  ["selected", "Selected R2"], ["adaption_pending", "Adaption Pending"],
+];
+
+function MailDashboard({ hackathon, hackathons, selectedId, setSelectedId }) {
+  const [counts, setCounts] = useState({});
+  const [history, setHistory] = useState([]);
+  const [audience, setAudience] = useState("all");
+  const [subject, setSubject] = useState("");
+  const [body, setBody] = useState("Hi {{name}},\n\nYour team {{team}} — update for {{hackathon}}.\n\nSupport: +91 9848078663\nTeam CampusCode");
+  const [testTo, setTestTo] = useState("");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState("");
+  const [confirm, setConfirm] = useState(false);
+  const [progress, setProgress] = useState(null);
+  const recipients = counts[audience] ?? 0;
+
+  const loadDashboard = async () => {
+    if (!hackathon?.id) return;
+    try {
+      const data = await apiFetch(`/hackathons/${hackathon.id}/mail-dashboard`);
+      setCounts(data.counts || {});
+      setHistory(data.history || []);
+      if (data.configured === false) setMsg("ZeptoMail env vars missing on Render.");
+    } catch (e) { setMsg(e.message || "Mail dashboard failed to load."); }
+  };
+  useEffect(() => { setProgress(null); setConfirm(false); loadDashboard(); }, [hackathon?.id]);
+
+  const sendTest = async () => {
+    if (!testTo.trim()) { setMsg("Enter your test email first."); return; }
+    setBusy("test"); setMsg("Sending test mail…");
+    try {
+      const r = await apiFetch(`/hackathons/${hackathon.id}/mail-test`, { method: "POST", body: JSON.stringify({ to: testTo.trim(), subject, bodyTemplate: body }) });
+      setMsg(r.message || "Test mail sent.");
+    } catch (e) { setMsg(e.message || "Test mail failed."); }
+    setBusy("");
+  };
+
+  const sendAll = async () => {
+    if (!subject.trim() || !body.trim()) { setMsg("Subject and body are required."); return; }
+    if (!confirm) { setConfirm(true); setMsg(`Click Confirm Send to mail ${recipients} students. This sends real email via ZeptoMail.`); return; }
+    setConfirm(false); setBusy("send");
+    let offset = 0, sent = 0, failed = 0, total = recipients;
+    setProgress({ sent, failed, total, done: false });
+    try {
+      while (offset < total) {
+        const r = await apiFetch(`/hackathons/${hackathon.id}/mail-participants`, { method: "POST", body: JSON.stringify({ subject, bodyTemplate: body, audience, dryRun: false, maxCount: 100, offset }) });
+        const s = r.summary || {};
+        total = s.total ?? total; sent += s.sent || 0; failed += s.failed || 0;
+        offset = s.nextOffset ?? (offset + 100);
+        setProgress({ sent, failed, total, done: offset >= total });
+        if (!s.attempted) break;
+      }
+      setMsg(`Mail sent successfully — ${sent} sent, ${failed} failed.`);
+      await loadDashboard();
+    } catch (e) { setMsg(e.message || "Send failed."); setProgress((p) => p && { ...p, done: true }); }
+    setBusy("");
+  };
+
+  const pct = progress?.total ? Math.round(((progress.sent + progress.failed) / progress.total) * 100) : 0;
+  return (
+    <div className="mail-dash">
+      <div className="mail-dash-head">
+        <div><h2>Mail Dashboard</h2><p>Send announcements to the right students, safely.</p></div>
+        <Picker hackathons={hackathons} selectedId={selectedId} setSelectedId={setSelectedId} />
+      </div>
+      <div className="mail-dash-grid">
+        <section className="mail-card">
+          <label className="mail-label">1 · Select Audience</label>
+          <div className="mail-chips">
+            {MAIL_AUDIENCES.map(([key, label]) => (
+              <button key={key} type="button" className={audience === key ? "mail-chip active" : "mail-chip"} onClick={() => { setAudience(key); setConfirm(false); }}>
+                {label} <b>{counts[key] ?? "…"}</b>
+              </button>
+            ))}
+          </div>
+          <label className="mail-label">2 · Subject</label>
+          <input className="mail-input" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Urgent: Submit Round 1 on CampusCode" />
+          <label className="mail-label">3 · Mail Body</label>
+          <div className="mail-placeholders">
+            {["{{name}}", "{{team}}", "{{hackathon}}", "{{deadline}}"].map((ph) => (
+              <button key={ph} type="button" onClick={() => setBody((b) => `${b} ${ph}`)}>{ph}</button>
+            ))}
+          </div>
+          <textarea className="mail-textarea" rows={9} value={body} onChange={(e) => setBody(e.target.value)} />
+          <div className="mail-test-row">
+            <input className="mail-input" type="email" value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="Your test email" />
+            <button type="button" className="outline-btn" disabled={busy === "test"} onClick={sendTest}>{busy === "test" ? "Sending…" : "Send Test Mail"}</button>
+          </div>
+          <div className="mail-send-row">
+            <b>Recipients: {recipients}</b>
+            {confirm && <button type="button" className="outline-btn" onClick={() => setConfirm(false)}>Cancel</button>}
+            <button type="button" className="mail-send-all" disabled={busy === "send" || !recipients} onClick={sendAll}>
+              {busy === "send" ? "Sending…" : confirm ? "Confirm Send →" : "Send All →"}
+            </button>
+          </div>
+          {msg && <p className="mail-msg">{msg}</p>}
+        </section>
+        <aside className="mail-card">
+          <label className="mail-label">Send Status</label>
+          {progress ? (<>
+            <h3>{progress.done ? "Completed" : "Sending…"}</h3>
+            <div className="mail-progress"><span style={{ width: `${pct}%` }} /></div>
+            <p>{progress.sent + progress.failed} / {progress.total} processed · {pct}%</p>
+            <div className="mail-stat"><span>Success</span><b className="ok">{progress.sent}</b></div>
+            <div className="mail-stat"><span>Failed</span><b className="bad">{progress.failed}</b></div>
+            <div className="mail-stat"><span>Remaining</span><b>{Math.max(0, progress.total - progress.sent - progress.failed)}</b></div>
+            {progress.done && <div className="mail-success">✓ Mail sent successfully<br /><small>Delivered via Zoho Mail · support@campuscode.co.in</small></div>}
+          </>) : <p>Select audience, send a test mail, then Send All. Mails go in batches of 100 with live progress.</p>}
+        </aside>
+      </div>
+      <section className="mail-card">
+        <label className="mail-label">Mail History</label>
+        {history.length ? (
+          <table className="mail-history"><thead><tr><th>Date</th><th>Subject</th><th>Audience</th><th>Sent</th><th>Failed</th><th>Status</th></tr></thead>
+          <tbody>{history.map((h) => (<tr key={h.id}><td>{new Date(h.created_at).toLocaleString()}</td><td>{h.subject}</td><td>{h.audience}</td><td>{h.sent_count}</td><td>{h.failed_count}</td><td><b>{h.status}</b></td></tr>))}</tbody></table>
+        ) : <p>No mail history yet for this hackathon.</p>}
+      </section>
     </div>
   );
 }

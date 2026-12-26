@@ -7,10 +7,12 @@ import { isZeptoConfigured, sendZeptoMail } from "../services/zeptoMail.service.
 |--------------------------------------------------------------------------
 |
 | POST /api/hackathons/:id/mail-test        { to }
+| GET  /api/hackathons/:id/mail-dashboard  audience counts + history
 | POST /api/hackathons/:id/mail-participants
-|   { subject, bodyTemplate, audience: all|leaders|members,
+|   { subject, bodyTemplate, audience: all|leaders|members|
+|     r1_submitted|not_submitted|selected|adaption_pending,
 |     dryRun, maxCount, offset }
-|   Placeholders: {{name}} {{team}} {{ccId}} {{event}}
+|   Placeholders: {{name}} {{team}} {{ccId}} {{event}} {{hackathon}} {{deadline}}
 | POST /api/hackathons/:id/mail-credentials
 |   { rows: [{name,email,password,ccId,team,role,account}],
 |     dryRun, maxCount, offset }
@@ -71,6 +73,83 @@ async function loadOwnedHackathon(req, res) {
   return hackathon;
 }
 
+const AUDIENCES = ["all","leaders","members","r1_submitted","not_submitted","selected","adaption_pending"];
+
+async function loadPeople(hackathonId) {
+  const { rows } = await pool.query(
+    `SELECT u.name, lower(u.email) AS email, u.campus_code_id AS "ccId",
+            t.name AS team,
+            CASE WHEN tm.role = 'LEADER' OR t.leader_id = u.id THEN 'LEADER' ELSE 'MEMBER' END AS role,
+            EXISTS (SELECT 1 FROM round1_submissions r1 WHERE r1.hackathon_id = hp.hackathon_id AND r1.team_id = t.id AND r1.status <> 'DRAFT') AS submitted,
+            EXISTS (SELECT 1 FROM round1_decisions d WHERE d.hackathon_id = hp.hackathon_id AND d.team_id = t.id AND d.decision = 'SELECTED') AS selected,
+            EXISTS (SELECT 1 FROM adaption_registrations ar WHERE ar.hackathon_id = hp.hackathon_id AND ar.user_id = u.id AND ar.registered = TRUE) AS adaption_done
+       FROM hackathon_participants hp
+       JOIN users u ON u.id = hp.user_id
+       LEFT JOIN teams t ON t.hackathon_id = hp.hackathon_id
+         AND EXISTS (SELECT 1 FROM team_members x WHERE x.team_id = t.id AND x.user_id = u.id)
+       LEFT JOIN team_members tm ON tm.team_id = t.id AND tm.user_id = u.id
+      WHERE hp.hackathon_id = $1
+      ORDER BY (CASE WHEN tm.role = 'LEADER' OR t.leader_id = u.id THEN 0 ELSE 1 END), u.name`,
+    [hackathonId]
+  );
+  const byEmail = new Map();
+  for (const r of rows) {
+    if (!r.email) continue;
+    const prev = byEmail.get(r.email);
+    if (!prev) { byEmail.set(r.email, r); continue; }
+    prev.submitted = prev.submitted || r.submitted;
+    prev.selected = prev.selected || r.selected;
+    prev.adaption_done = prev.adaption_done || r.adaption_done;
+    if (prev.role !== 'LEADER' && r.role === 'LEADER') { prev.role = 'LEADER'; prev.team = r.team; }
+  }
+  return [...byEmail.values()];
+}
+
+function filterAudience(people, audience) {
+  switch (audience) {
+    case "leaders": return people.filter((p) => p.role === "LEADER");
+    case "members": return people.filter((p) => p.role !== "LEADER");
+    case "r1_submitted": return people.filter((p) => p.submitted);
+    case "not_submitted": return people.filter((p) => !p.submitted);
+    case "selected": return people.filter((p) => p.selected);
+    case "adaption_pending": return people.filter((p) => !p.adaption_done);
+    default: return people;
+  }
+}
+
+async function logMailHistory({ hackathonId, organizerId, audience, subject, sent, failed, total }) {
+  try {
+    await pool.query(
+      `INSERT INTO mail_history (hackathon_id, organizer_id, audience, subject, sent_count, failed_count, total_count, status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [hackathonId, organizerId, audience, subject, sent, failed, total, failed ? (sent ? "Partial" : "Failed") : "Success"]
+    );
+  } catch (e) { console.error("mail history log failed:", e.message); }
+}
+
+export async function mailDashboard(req, res) {
+  try {
+    const hackathon = await loadOwnedHackathon(req, res);
+    if (!hackathon) return;
+    const people = await loadPeople(hackathon.id);
+    const counts = {};
+    for (const a of AUDIENCES) counts[a] = filterAudience(people, a).length;
+    let history = [];
+    try {
+      const { rows } = await pool.query(
+        `SELECT id, audience, subject, sent_count, failed_count, total_count, status, created_at
+           FROM mail_history WHERE hackathon_id = $1 ORDER BY created_at DESC LIMIT 20`,
+        [hackathon.id]
+      );
+      history = rows;
+    } catch { history = []; }
+    return res.json({ success: true, configured: isZeptoConfigured(), counts, history });
+  } catch (error) {
+    console.error("mailDashboard error:", error);
+    return res.status(500).json({ success: false, message: "Mail dashboard failed to load." });
+  }
+}
+
 async function sendBatch(items, maxCount, offset) {
   const slice = items.slice(offset, offset + maxCount);
   let sent = 0;
@@ -107,10 +186,17 @@ export async function mailTest(req, res) {
         message: "ZeptoMail env vars missing on Render (ZEPTO_SMTP_PASS / ZEPTO_FROM).",
       });
     }
-    const text = `Hi,\n\nThis is a test mail from CampusCode for "${hackathon.title}" via ZeptoMail. If this landed in your Primary inbox, bulk participant mail is ready.\n\nTeam CampusCode\nhttps://www.campuscode.co.in`;
+    const fillTest = (v) => String(v || "")
+      .replaceAll("{{name}}", "there").replaceAll("{{team}}", "your team")
+      .replaceAll("{{ccId}}", "").replaceAll("{{event}}", hackathon.title)
+      .replaceAll("{{hackathon}}", hackathon.title)
+      .replaceAll("{{deadline}}", String(req.body?.deadline || ""));
+    const customBody = String(req.body?.bodyTemplate || "").trim().slice(0, 8000);
+    const customSubject = String(req.body?.subject || "").trim().slice(0, 200);
+    const text = customBody ? fillTest(customBody) : `Hi,\n\nThis is a test mail from CampusCode for "${hackathon.title}" via ZeptoMail. If this landed in your Primary inbox, bulk participant mail is ready.\n\nTeam CampusCode\nhttps://www.campuscode.co.in`;
     const result = await sendZeptoMail({
       to,
-      subject: `CampusCode test mail — ${hackathon.title}`,
+      subject: customSubject ? fillTest(customSubject) : `CampusCode test mail — ${hackathon.title}`,
       text,
       html: toHtml(text),
     });
@@ -130,9 +216,8 @@ export async function mailParticipants(req, res) {
     if (!hackathon) return;
     const subject = String(req.body?.subject || "").trim().slice(0, 200);
     const bodyTemplate = String(req.body?.bodyTemplate || "").trim().slice(0, 8000);
-    const audience = ["all", "leaders", "members"].includes(req.body?.audience)
-      ? req.body.audience
-      : "all";
+    const audience = AUDIENCES.includes(req.body?.audience) ? req.body.audience : "all";
+    const deadline = String(req.body?.deadline || "").trim().slice(0, 80);
     const dryRun = Boolean(req.body?.dryRun);
     const maxCount = clampMax(req.body?.maxCount);
     const offset = clampOffset(req.body?.offset);
@@ -140,29 +225,7 @@ export async function mailParticipants(req, res) {
       return res.status(400).json({ success: false, message: "Subject and body are required." });
     }
 
-    const { rows } = await pool.query(
-      `SELECT u.name, u.email, u.campus_code_id AS "ccId",
-              t.name AS team,
-              CASE WHEN tm.role = 'LEADER' OR t.leader_id = u.id
-                   THEN 'LEADER' ELSE 'MEMBER' END AS role
-         FROM hackathon_participants hp
-         JOIN users u ON u.id = hp.user_id
-         LEFT JOIN teams t ON t.hackathon_id = hp.hackathon_id
-           AND EXISTS (SELECT 1 FROM team_members x
-                        WHERE x.team_id = t.id AND x.user_id = u.id)
-         LEFT JOIN team_members tm ON tm.team_id = t.id AND tm.user_id = u.id
-        WHERE hp.hackathon_id = $1
-        ORDER BY (CASE WHEN tm.role = 'LEADER' OR t.leader_id = u.id THEN 0 ELSE 1 END), u.name`,
-      [hackathon.id]
-    );
-    const seen = new Set();
-    const people = rows.filter((r) => {
-      if (!r.email || seen.has(r.email)) return false;
-      seen.add(r.email);
-      if (audience === "leaders") return r.role === "LEADER";
-      if (audience === "members") return r.role !== "LEADER";
-      return true;
-    });
+    const people = filterAudience(await loadPeople(hackathon.id), audience);
 
     if (dryRun) {
       return res.json({
@@ -191,11 +254,14 @@ export async function mailParticipants(req, res) {
           .replaceAll("{{name}}", p.name || "there")
           .replaceAll("{{team}}", p.team || "your team")
           .replaceAll("{{ccId}}", p.ccId || "")
-          .replaceAll("{{event}}", hackathon.title);
+          .replaceAll("{{event}}", hackathon.title)
+          .replaceAll("{{hackathon}}", hackathon.title)
+          .replaceAll("{{deadline}}", deadline);
       const text = fill(bodyTemplate);
       return { to: p.email, toName: p.name, subject: fill(subject), text, html: toHtml(text) };
     });
     const summary = await sendBatch(items, maxCount, offset);
+    await logMailHistory({ hackathonId: hackathon.id, organizerId: req.user.id, audience, subject, sent: summary.sent, failed: summary.failed, total: summary.attempted });
     return res.json({
       success: true,
       summary: { dryRun: false, audience, ...summary },

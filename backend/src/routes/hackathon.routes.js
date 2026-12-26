@@ -79,6 +79,7 @@ import {
 
 import {
   mailTest,
+  mailDashboard,
   mailParticipants,
   mailCredentials,
 } from "../controllers/participantMail.controller.js";
@@ -657,6 +658,12 @@ router.post(
 
 /* ZeptoMail bulk mail: test, participant announcement,
    credential mails from uploaded sheet rows. */
+router.get(
+  "/:id/mail-dashboard",
+  requireAuth,
+  requireRole("ORGANIZER", "ADMIN"),
+  mailDashboard
+);
 router.post(
   "/:id/mail-test",
   requireAuth,

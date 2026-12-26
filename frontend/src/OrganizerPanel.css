@@ -3655,3 +3655,31 @@ body,
 .partner-copy-btn{flex-shrink:0;padding:6px 12px;font-size:12.5px}
 .partner-qr-wrap{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap;background:#fff;border:1px solid #d9f99d;border-radius:14px;padding:16px;margin:14px 0}
 .partner-qr-wrap>div{flex:1;min-width:240px}
+
+/* Mail Dashboard */
+.mail-dash{display:grid;gap:18px}
+.mail-dash-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.mail-dash-head h2{margin:0;font-size:30px}.mail-dash-head p{margin:4px 0 0;color:#666}
+.mail-dash-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start}
+.mail-card{background:#fff;border:1px solid #e5e2d8;border-radius:18px;padding:22px}
+.mail-label{display:block;color:#7665ff;font-weight:800;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin:16px 0 10px}
+.mail-label:first-child{margin-top:0}
+.mail-chips{display:flex;flex-wrap:wrap;gap:10px}
+.mail-chip{border:1px solid #ddd8c8;background:#f7f6f0;border-radius:999px;padding:10px 16px;cursor:pointer;font:inherit}
+.mail-chip.active{background:#7665ff;color:#fff;border-color:#7665ff}
+.mail-input,.mail-textarea{width:100%;box-sizing:border-box;border:1px solid #ddd8c8;border-radius:12px;padding:12px 14px;font:inherit;background:#fffdf7}
+.mail-placeholders{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.mail-placeholders button{border:0;background:#ece9ff;color:#5b4ee6;border-radius:999px;padding:5px 12px;cursor:pointer;font:inherit;font-size:13px}
+.mail-test-row{display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:14px}
+.mail-send-row{display:flex;align-items:center;gap:12px;margin-top:16px}
+.mail-send-row b{margin-right:auto}
+.mail-send-all{background:#8bcf19;border:0;border-radius:12px;padding:13px 34px;font:inherit;font-weight:800;cursor:pointer}
+.mail-send-all:disabled{opacity:.5;cursor:not-allowed}
+.mail-msg{background:#f7f6f0;border-radius:10px;padding:10px 14px}
+.mail-progress{height:12px;background:#eeece2;border-radius:999px;overflow:hidden}
+.mail-progress span{display:block;height:100%;background:#8bcf19;transition:width .3s}
+.mail-stat{display:flex;justify-content:space-between;background:#f7f6f0;border-radius:12px;padding:14px 16px;margin-top:10px}
+.mail-stat .ok{color:#4c8a00}.mail-stat .bad{color:#c0392b}
+.mail-success{background:#e6f5d2;color:#2f5d00;border-radius:12px;padding:14px 16px;margin-top:14px;font-weight:700}
+.mail-history{width:100%;border-collapse:collapse}.mail-history th,.mail-history td{text-align:left;padding:10px 8px;border-bottom:1px solid #eee}
+@media(max-width:900px){.mail-dash-grid{grid-template-columns:1fr}.mail-test-row{grid-template-columns:1fr}.mail-history{display:block;overflow-x:auto}}
