@@ -39,7 +39,7 @@ const FONTS = {
   Serif: path.join(ASSETS, "fonts", "DejaVuSerif.ttf"),
 };
 
-export const CERT_THEMES = ["sidebar", "constellation", "blueprint", "light-clean", "minimal", "classic-ivory", "midnight-gold", "royal-purple", "ocean-blue", "emerald-classic", "rose-blush", "sunset-glow", "mono-grid", "forest-line", "crimson-award", "skyline-blue", "charcoal-lime", "teal-ribbon", "mint-rebuild", "firstcommit-partitipation"];
+export const CERT_THEMES = ["sidebar", "constellation", "blueprint", "light-clean", "minimal", "classic-ivory", "midnight-gold", "royal-purple", "ocean-blue", "emerald-classic", "rose-blush", "sunset-glow", "mono-grid", "forest-line", "crimson-award", "skyline-blue", "charcoal-lime", "teal-ribbon", "mint-rebuild", "firstcommit-partitipation", "ov-participation"];
 
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
@@ -394,6 +394,7 @@ const THEME_DRAWERS = {
   "teal-ribbon": drawTealRibbon,
   "mint-rebuild": drawMintRebuild,
   "firstcommit-partitipation": drawFirstcommitParticipation,
+  "ov-participation": drawOvParticipation,
 };
 
 /* ---------------- LIGHT CLEAN (quiz participation pick, 2026-10-30)
@@ -703,6 +704,133 @@ function drawFirstcommitParticipation(doc, W, H, d, qr) {
   doc.text("CAMPUSCODE  \u00b7  campuscode.co.in", 0, d.partnerLogo ? H - 34 : H - 44, { align: "center" });
 }
 
+
+/* ---------------- OV PARTICIPATION (OpenVerse '26, 2026-12-27)
+   Koushik's picked v9 sample, rebuilt as a real theme: white page,
+   soft organic purple/pink corner washes kept strictly inside an
+   increased purple border (no half-circle shapes), exact CampusCode
+   bars on top, navy CERTIFICATE + purple italic OF PARTICIPATION,
+   purple participant name, team name in the paragraph, held on
+   24 December 2026 only, realistic Verified by CampusCode ink stamp
+   centred above "Team CampusCode" (left, no signature, no date),
+   no middle badge, real QR Scan to Verify (right). */
+function drawOvParticipation(doc, W, H, d, qr) {
+  const cx = W / 2;
+  const NAVY = "#161434";
+  const PURPLE = "#5644e0";
+  const SOFT = "#705eee";
+  const GRAY = "#58586c";
+  const INK = "#3e34a8";
+  doc.fillColor("#ffffff").rect(0, 0, W, H).fill();
+  // Organic corner washes: radial gradients centred OUTSIDE the
+  // corners, clipped inside the border so colour melts into the
+  // white centre with no shape boundary and nothing outside.
+  doc.save();
+  doc.rect(17, 17, W - 34, H - 34).clip();
+  const washes = [
+    [-62, -58, 300, "#a78bfa", 0.52], [101, -101, 260, "#f4a4d8", 0.26],
+    [W + 67, -62, 300, "#c4a5fd", 0.50], [W - 91, -110, 260, "#f9a8d4", 0.24],
+    [-67, H + 62, 300, "#f9a8d4", 0.54], [86, H + 106, 260, "#a78bfa", 0.24],
+    [W + 62, H + 58, 310, "#967af6", 0.54], [W - 101, H + 110, 260, "#f0abfc", 0.24],
+  ];
+  for (const [gx, gy, gr, col, op] of washes) {
+    const g = doc.radialGradient(gx, gy, 0, gx, gy, gr);
+    g.stop(0, col, op).stop(1, col, 0);
+    doc.fillColor(g).rect(0, 0, W, H).fill();
+  }
+  doc.restore();
+  // Increased border: thicker purple outer frame + inner hairline.
+  doc.strokeColor("#7c66e6").lineWidth(2.4);
+  doc.rect(17, 17, W - 34, H - 34).stroke();
+  doc.strokeColor("#c4b5fd").lineWidth(0.75);
+  doc.rect(23, 23, W - 46, H - 46).stroke();
+  // Exact CampusCode bars, small, centred on top.
+  doc.image(LOGO_BARS, cx - 22, 36, { width: 44, height: 36 });
+  const isOv = /openverse/i.test(d.hackathonTitle || "");
+  doc.font("InterBold").fontSize(10).fillColor(SOFT);
+  doc.text(isOv ? "CAMPUSCODE  \u2022  OPENVERSE '26" : `CAMPUSCODE  \u2022  ${(d.hackathonTitle || "").toUpperCase()}`, 0, 80, { align: "center", characterSpacing: 3 });
+  doc.font("InterBlack").fontSize(56).fillColor(NAVY);
+  doc.text("CERTIFICATE", 0, 101, { align: "center", characterSpacing: 1 });
+  doc.font("SerifBold").fontSize(22).fillColor(PURPLE);
+  doc.text(d.placeLine ? "OF ACHIEVEMENT" : "OF PARTICIPATION", 0, 167, { align: "center", characterSpacing: 2 });
+  doc.font("Inter").fontSize(13).fillColor(GRAY);
+  doc.text("Presented to", 0, 204, { align: "center" });
+  // Participant name, shrunk to fit one line when long.
+  const holder = (d.holderName || "").toUpperCase();
+  let nameSize = 32;
+  doc.font("InterBlack");
+  while (nameSize > 16 && doc.fontSize(nameSize).widthOfString(holder) > W - 180) nameSize -= 1;
+  doc.fontSize(nameSize).fillColor(PURPLE);
+  doc.text(holder, 0, 227, { align: "center" });
+  const held = isOv ? "24 December 2026" : d.eventDate;
+  const teamBit = d.teamName ? `, as a member of Team ${d.teamName}` : "";
+  const body = d.placeLine
+    ? `for winning ${d.hackathonTitle}, the National Level Online Hackathon organized by CampusCode${teamBit}, held on ${held}.`
+    : `for actively participating in ${d.hackathonTitle}, the National Level Online Hackathon organized by CampusCode${teamBit}, held on ${held}.`;
+  doc.font("Inter").fontSize(13.5).fillColor(GRAY);
+  doc.text(body, cx - 340, 275, { width: 680, align: "center", lineGap: 7 });
+  if (d.placeLine) {
+    doc.font("InterBold").fontSize(13).fillColor(PURPLE);
+    doc.text(d.placeLine, 0, 330, { align: "center" });
+  }
+  // Footer: stamp + Team CampusCode (left) | QR verify (right).
+  const fy = 475;
+  const leftCx = 182;
+  const rightCx = W - 182;
+  // Realistic Verified by CampusCode ink stamp, centred above the
+  // Team CampusCode text, slight hand-stamped rotation.
+  const scx = leftCx;
+  const scy = fy - 34;
+  const sr = 52;
+  doc.save();
+  doc.translate(scx, scy).rotate(8);
+  doc.strokeOpacity(0.88).fillOpacity(0.88);
+  doc.strokeColor(INK).lineWidth(2.2).circle(0, 0, sr).stroke();
+  doc.lineWidth(0.8).circle(0, 0, sr - 5.5).stroke();
+  doc.lineWidth(1.3).circle(0, 0, 32).stroke();
+  const curved = (text, radius, startDeg, endDeg, flip) => {
+    doc.font("InterBlack").fontSize(8.5).fillColor(INK);
+    [...text].forEach((ch, i) => {
+      const t = text.length > 1 ? i / (text.length - 1) : 0.5;
+      const ang = startDeg + (endDeg - startDeg) * t;
+      const rad = (ang * Math.PI) / 180;
+      doc.save();
+      doc.translate(radius * Math.sin(rad), -radius * Math.cos(rad));
+      doc.rotate(ang + (flip ? 180 : 0));
+      doc.text(ch, -6, -4.5, { width: 12, align: "center" });
+      doc.restore();
+    });
+  };
+  curved("VERIFIED BY", 40, -58, 58, false);
+  curved("CAMPUSCODE", 40, 232, 128, true);
+  doc.font("Inter").fontSize(8).fillColor(INK);
+  doc.text("\u2605", -46, -4, { width: 12, align: "center" });
+  doc.text("\u2605", 34, -4, { width: 12, align: "center" });
+  doc.strokeColor(INK).lineWidth(1.6).circle(0, -12, 12.5).stroke();
+  doc.lineWidth(2.8);
+  doc.moveTo(-6.5, -11).lineTo(-1.8, -5.8).lineTo(7.5, -17.5).stroke();
+  doc.font("InterBlack").fontSize(9).fillColor(INK);
+  doc.text("VERIFIED", -32, 4, { width: 64, align: "center" });
+  doc.font("InterBold").fontSize(6.5);
+  doc.text("CAMPUSCODE", -32, 15.5, { width: 64, align: "center", characterSpacing: 1 });
+  doc.restore();
+  doc.strokeOpacity(1).fillOpacity(1);
+  doc.font("InterBold").fontSize(14).fillColor(NAVY);
+  doc.text("Team CampusCode", leftCx - 90, fy + 8, { width: 180, align: "center" });
+  // QR verify (right), real code for this certificate.
+  const qs = 72;
+  const qx = rightCx - qs / 2;
+  const qy = fy - 68;
+  doc.strokeColor("#9e8fee").lineWidth(1);
+  doc.roundedRect(qx - 4.5, qy - 4.5, qs + 9, qs + 9, 4.5).stroke();
+  doc.image(qr, qx, qy, { width: qs, height: qs });
+  doc.font("InterBold").fontSize(12).fillColor(NAVY);
+  doc.text("Scan to Verify", rightCx - 90, fy + 8, { width: 180, align: "center" });
+  doc.font("Inter").fontSize(9.5).fillColor(GRAY);
+  doc.text("campuscode.co.in/verify", rightCx - 90, fy + 25, { width: 180, align: "center" });
+  doc.font("Inter").fontSize(9).fillColor(GRAY);
+  doc.text(`Certificate ID: ${d.code}`, 36, H - 44);
+}
 
 /* ---------------- MINT REBUILD (ReBuild '26 participation, 2026-11-09)
    Koushik's picked sample: soft pastel diagonal gradient (lavender ->

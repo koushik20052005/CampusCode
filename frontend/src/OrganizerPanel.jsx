@@ -5590,6 +5590,7 @@ function RuleBot({ hackathons, selectedId, setSelectedId }) {
 const CERT_DESIGNS = [
   { key: "participation", theme: "light-clean", name: "Participation" },
   { key: "firstcommit-participation", theme: "firstcommit-partitipation", name: "FirstCommit Participation" },
+  { key: "ov-participation", theme: "ov-participation", name: "ov-participation certificate" },
   { key: "winner", theme: "classic-ivory", name: "Winner · 1st Place" },
   { key: "runnerup", theme: "minimal", name: "Runner-up · 2nd Place" },
   { key: "third", theme: "minimal", name: "3rd Place" },
