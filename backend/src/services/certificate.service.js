@@ -705,85 +705,78 @@ function drawFirstcommitParticipation(doc, W, H, d, qr) {
 }
 
 
-/* ---------------- OV PARTICIPATION (OpenVerse '26, 2026-12-27)
-   Koushik's picked v9 sample, rebuilt as a real theme: white page,
-   soft organic purple/pink corner washes kept strictly inside an
-   increased purple border (no half-circle shapes), exact CampusCode
-   bars on top, navy CERTIFICATE + purple italic OF PARTICIPATION,
-   purple participant name, team name in the paragraph, held on
-   24 December 2026 only, realistic Verified by CampusCode ink stamp
-   centred above "Team CampusCode" (left, no signature, no date),
-   no middle badge, real QR Scan to Verify (right). */
+/* ---------------- OV PARTICIPATION (OpenVerse '26, 2026-12-28)
+   Koushik's picked sample, rebuilt exact: white page, flowing
+   fine-line waves on left/right edges in CampusCode purple ->
+   green, black CERTIFICATE + OF PARTICIPATION, serif participant
+   name, OpenVerse '26 Hackathon line, purple Team name,
+   Round 1 - 24 Dec 2026, Verified by CampusCode stamp above
+   Team CampusCode (left), gradient-ring bars seal (centre),
+   real QR Scan to Verify (right). Replaces 2026-12-27 design. */
 function drawOvParticipation(doc, W, H, d, qr) {
   const cx = W / 2;
-  const NAVY = "#161434";
-  const PURPLE = "#5644e0";
-  const SOFT = "#705eee";
-  const GRAY = "#58586c";
+  const BLACK = "#111111";
+  const PURPLE = "#7566ff";
+  const GREEN = "#8bcf19";
+  const GRAY = "#333333";
   const INK = "#3e34a8";
   doc.fillColor("#ffffff").rect(0, 0, W, H).fill();
-  // Organic corner washes: radial gradients centred OUTSIDE the
-  // corners, clipped inside the border so colour melts into the
-  // white centre with no shape boundary and nothing outside.
+  // Flowing fine-line waves, purple at top melting to green below.
+  const mix = (t) => {
+    const p = [117, 102, 255], g = [139, 207, 25];
+    const c = p.map((v, i) => Math.round(v + (g[i] - v) * t));
+    return "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
+  };
   doc.save();
-  doc.rect(17, 17, W - 34, H - 34).clip();
-  const washes = [
-    [-62, -58, 300, "#a78bfa", 0.52], [101, -101, 260, "#f4a4d8", 0.26],
-    [W + 67, -62, 300, "#c4a5fd", 0.50], [W - 91, -110, 260, "#f9a8d4", 0.24],
-    [-67, H + 62, 300, "#f9a8d4", 0.54], [86, H + 106, 260, "#a78bfa", 0.24],
-    [W + 62, H + 58, 310, "#967af6", 0.54], [W - 101, H + 110, 260, "#f0abfc", 0.24],
-  ];
-  for (const [gx, gy, gr, col, op] of washes) {
-    const g = doc.radialGradient(gx, gy, 0, gx, gy, gr);
-    g.stop(0, col, op).stop(1, col, 0);
-    doc.fillColor(g).rect(0, 0, W, H).fill();
+  doc.rect(0, 0, W, H).clip();
+  for (let i = 0; i < 46; i++) {
+    const t = i / 45;
+    doc.strokeColor(mix(t)).strokeOpacity(0.55).lineWidth(0.6);
+    const o = i * 2.6;
+    // Left bundle: enters top-left, bulges in, exits bottom-left.
+    doc.moveTo(-30 + o * 0.4, -20)
+      .bezierCurveTo(165 - o, H * 0.20, -35 + o * 1.6, H * 0.46, 105 - o * 0.7, H * 0.70)
+      .bezierCurveTo(185 - o, H * 0.88, 30 + o * 0.3, H + 10, -20 + o, H + 30)
+      .stroke();
+    // Right bundles: top-right corner + middle/bottom-right.
+    doc.moveTo(W - 150 + o * 2.2, -30)
+      .bezierCurveTo(W - 40, 30 + o, W - 130 + o, 95, W + 30, 60 + o * 1.4)
+      .stroke();
+    doc.moveTo(W + 30, H * 0.42 + o * 1.8)
+      .bezierCurveTo(W - 95 + o * 0.8, H * 0.55, W - 30, H * 0.78, W - 165 + o * 2.4, H + 30)
+      .stroke();
   }
   doc.restore();
-  // Increased border: thicker purple outer frame + inner hairline.
-  doc.strokeColor("#7c66e6").lineWidth(2.4);
-  doc.rect(17, 17, W - 34, H - 34).stroke();
-  doc.strokeColor("#c4b5fd").lineWidth(0.75);
-  doc.rect(23, 23, W - 46, H - 46).stroke();
-  // Exact CampusCode bars, small, centred on top.
-  doc.image(LOGO_BARS, cx - 22, 36, { width: 44, height: 36 });
+  doc.strokeOpacity(1);
   const isOv = /openverse/i.test(d.hackathonTitle || "");
-  doc.font("InterBold").fontSize(10).fillColor(SOFT);
-  doc.text(isOv ? "CAMPUSCODE  \u2022  OPENVERSE '26" : `CAMPUSCODE  \u2022  ${(d.hackathonTitle || "").toUpperCase()}`, 0, 80, { align: "center", characterSpacing: 3 });
-  doc.font("InterBlack").fontSize(56).fillColor(NAVY);
-  doc.text("CERTIFICATE", 0, 101, { align: "center", characterSpacing: 1 });
-  doc.font("SerifBold").fontSize(22).fillColor(PURPLE);
-  doc.text(d.placeLine ? "OF ACHIEVEMENT" : "OF PARTICIPATION", 0, 167, { align: "center", characterSpacing: 2 });
-  doc.font("Inter").fontSize(13).fillColor(GRAY);
-  doc.text("Presented to", 0, 204, { align: "center" });
-  // Participant name, shrunk to fit one line when long.
-  const holder = (d.holderName || "").toUpperCase();
-  let nameSize = 32;
-  doc.font("InterBlack");
-  while (nameSize > 16 && doc.fontSize(nameSize).widthOfString(holder) > W - 180) nameSize -= 1;
-  doc.fontSize(nameSize).fillColor(PURPLE);
-  doc.text(holder, 0, 227, { align: "center" });
-  const held = isOv ? "24 December 2026" : d.eventDate;
-  const teamBit = d.teamName ? `, as a member of Team ${d.teamName}` : "";
-  const body = d.placeLine
-    ? `for winning ${d.hackathonTitle}, the National Level Online Hackathon organized by CampusCode${teamBit}, held on ${held}.`
-    : `for actively participating in ${d.hackathonTitle}, the National Level Online Hackathon organized by CampusCode${teamBit}, held on ${held}.`;
-  doc.font("Inter").fontSize(13.5).fillColor(GRAY);
-  doc.text(body, cx - 340, 275, { width: 680, align: "center", lineGap: 7 });
-  if (d.placeLine) {
-    doc.font("InterBold").fontSize(13).fillColor(PURPLE);
-    doc.text(d.placeLine, 0, 330, { align: "center" });
+  doc.font("InterBlack").fontSize(64).fillColor(BLACK);
+  doc.text("CERTIFICATE", 0, 72, { align: "center", characterSpacing: 1 });
+  doc.font("Inter").fontSize(27).fillColor(BLACK);
+  doc.text(d.placeLine ? "OF ACHIEVEMENT" : "OF PARTICIPATION", 0, 152, { align: "center", characterSpacing: 1 });
+  doc.font("Inter").fontSize(14).fillColor(GRAY);
+  doc.text("This Certificate is Proudly Presented to:", 0, 196, { align: "center" });
+  const holder = d.holderName || "";
+  let nameSize = 52;
+  doc.font("Serif");
+  while (nameSize > 20 && doc.fontSize(nameSize).widthOfString(holder) > W - 260) nameSize -= 1;
+  doc.fontSize(nameSize).fillColor(BLACK);
+  doc.text(holder, 0, 224, { align: "center" });
+  doc.font("Inter").fontSize(16).fillColor(BLACK);
+  doc.text(isOv ? "For participation in the OpenVerse '26 Hackathon" : `For participation in the ${d.hackathonTitle} Hackathon`, 0, 300, { align: "center" });
+  let yy = 328;
+  if (d.teamName) {
+    doc.font("InterBold").fontSize(17).fillColor(PURPLE);
+    doc.text(`Team ${d.teamName}`, 0, yy, { align: "center" });
+    yy += 27;
   }
-  // Footer: stamp + Team CampusCode (left) | QR verify (right).
-  const fy = 475;
-  const leftCx = 182;
-  const rightCx = W - 182;
-  // Realistic Verified by CampusCode ink stamp, centred above the
-  // Team CampusCode text, slight hand-stamped rotation.
-  const scx = leftCx;
-  const scy = fy - 34;
-  const sr = 52;
+  doc.font("Inter").fontSize(15).fillColor(BLACK);
+  doc.text(isOv ? "Round 1 \u2022 24 Dec 2026" : d.eventDate, 0, yy, { align: "center" });
+  // Footer: stamp+Team CampusCode | seal | QR.
+  const fy = 520;
+  const leftCx = 255, rightCx = W - 255;
+  const scy = fy - 62, sr = 52;
   doc.save();
-  doc.translate(scx, scy).rotate(8);
+  doc.translate(leftCx, scy).rotate(8);
   doc.strokeOpacity(0.88).fillOpacity(0.88);
   doc.strokeColor(INK).lineWidth(2.2).circle(0, 0, sr).stroke();
   doc.lineWidth(0.8).circle(0, 0, sr - 5.5).stroke();
@@ -815,21 +808,35 @@ function drawOvParticipation(doc, W, H, d, qr) {
   doc.text("CAMPUSCODE", -32, 15.5, { width: 64, align: "center", characterSpacing: 1 });
   doc.restore();
   doc.strokeOpacity(1).fillOpacity(1);
-  doc.font("InterBold").fontSize(14).fillColor(NAVY);
-  doc.text("Team CampusCode", leftCx - 90, fy + 8, { width: 180, align: "center" });
-  // QR verify (right), real code for this certificate.
-  const qs = 72;
-  const qx = rightCx - qs / 2;
-  const qy = fy - 68;
-  doc.strokeColor("#9e8fee").lineWidth(1);
-  doc.roundedRect(qx - 4.5, qy - 4.5, qs + 9, qs + 9, 4.5).stroke();
+  doc.font("InterBold").fontSize(15).fillColor(BLACK);
+  doc.text("Team CampusCode", leftCx - 100, fy + 2, { width: 200, align: "center" });
+  // Centre seal: serrated purple->green gradient ring, bars inside.
+  const sealCy = fy - 55, sealR = 58;
+  doc.save();
+  for (let i = 0; i < 72; i++) {
+    const a = (i / 72) * Math.PI * 2;
+    const t = (Math.sin(a) + 1) / 2;
+    doc.fillColor(mix(t));
+    const rr = sealR + (i % 2 ? 3 : 0);
+    doc.circle(cx + Math.cos(a) * rr, sealCy + Math.sin(a) * rr, 4.2).fill();
+  }
+  const grad = doc.linearGradient(cx, sealCy - sealR, cx, sealCy + sealR);
+  grad.stop(0, "#b9b3f2").stop(1, "#c4e39a");
+  doc.fillColor(grad).circle(cx, sealCy, sealR).fill();
+  doc.strokeColor("#ffffff").lineWidth(0.7);
+  [50, 44].forEach((r) => doc.circle(cx, sealCy, r).stroke());
+  doc.fillColor("#ffffff").circle(cx, sealCy, 40).fill();
+  doc.restore();
+  doc.image(LOGO_BARS, cx - 27, sealCy - 22, { width: 54, height: 44 });
+  // QR verify (right).
+  const qs = 84, qx = rightCx - qs / 2, qy = fy - 108;
+  doc.strokeColor("#b9b3f2").lineWidth(1);
+  doc.roundedRect(qx - 5, qy - 5, qs + 10, qs + 10, 6).stroke();
   doc.image(qr, qx, qy, { width: qs, height: qs });
-  doc.font("InterBold").fontSize(12).fillColor(NAVY);
-  doc.text("Scan to Verify", rightCx - 90, fy + 8, { width: 180, align: "center" });
-  doc.font("Inter").fontSize(9.5).fillColor(GRAY);
-  doc.text("campuscode.co.in/verify", rightCx - 90, fy + 25, { width: 180, align: "center" });
-  doc.font("Inter").fontSize(9).fillColor(GRAY);
-  doc.text(`Certificate ID: ${d.code}`, 36, H - 44);
+  doc.font("InterBold").fontSize(13).fillColor(BLACK);
+  doc.text("Scan to Verify", rightCx - 100, fy + 2, { width: 200, align: "center" });
+  doc.font("Inter").fontSize(10).fillColor(GRAY);
+  doc.text("campuscode.co.in/verify", rightCx - 100, fy + 20, { width: 200, align: "center" });
 }
 
 /* ---------------- MINT REBUILD (ReBuild '26 participation, 2026-11-09)
