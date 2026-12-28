@@ -736,7 +736,7 @@ function Loading() {
 const MAIL_AUDIENCES = [
   ["all", "All Students"], ["leaders", "Team Leaders"], ["members", "Members"],
   ["r1_submitted", "R1 Submitted"], ["not_submitted", "Not Submitted"],
-  ["selected", "Selected R2"], ["adaption_pending", "Adaption Pending"],
+  ["selected", "Selected R2"], ["adaption_pending", "Adaption Pending"], ["custom", "Custom"],
 ];
 
 function MailDashboard({ hackathon, hackathons, selectedId, setSelectedId }) {
@@ -750,7 +750,9 @@ function MailDashboard({ hackathon, hackathons, selectedId, setSelectedId }) {
   const [busy, setBusy] = useState("");
   const [confirm, setConfirm] = useState(false);
   const [progress, setProgress] = useState(null);
-  const recipients = counts[audience] ?? 0;
+  const [customEmails, setCustomEmails] = useState("");
+  const customList = customEmails.split(/\r?\n/).map((x) => x.trim()).filter((x) => /^[^@\s,]+@[^@\s,]+\.[^@\s,]+/.test(x));
+  const recipients = audience === "custom" ? new Set(customList.map((x) => x.split(",")[0].trim().toLowerCase())).size : (counts[audience] ?? 0);
 
   const loadDashboard = async () => {
     if (!hackathon?.id) return;
@@ -781,7 +783,7 @@ function MailDashboard({ hackathon, hackathons, selectedId, setSelectedId }) {
     setProgress({ sent, failed, total, done: false });
     try {
       while (offset < total) {
-        const r = await apiFetch(`/hackathons/${hackathon.id}/mail-participants`, { method: "POST", body: JSON.stringify({ subject, bodyTemplate: body, audience, dryRun: false, maxCount: 100, offset }) });
+        const r = await apiFetch(`/hackathons/${hackathon.id}/mail-participants`, { method: "POST", body: JSON.stringify({ subject, bodyTemplate: body, audience, customRecipients: audience === "custom" ? customList : undefined, dryRun: false, maxCount: 100, offset }) });
         const s = r.summary || {};
         total = s.total ?? total; sent += s.sent || 0; failed += s.failed || 0;
         offset = s.nextOffset ?? (offset + 100);
@@ -807,15 +809,21 @@ function MailDashboard({ hackathon, hackathons, selectedId, setSelectedId }) {
           <div className="mail-chips">
             {MAIL_AUDIENCES.map(([key, label]) => (
               <button key={key} type="button" className={audience === key ? "mail-chip active" : "mail-chip"} onClick={() => { setAudience(key); setConfirm(false); }}>
-                {label} <b>{counts[key] ?? "…"}</b>
+                {label} {key !== "custom" && <b>{counts[key] ?? "…"}</b>}
               </button>
             ))}
           </div>
+          {audience === "custom" && (<>
+            <label className="mail-label">Custom Recipients</label>
+            <textarea className="mail-textarea" rows={6} value={customEmails} onChange={(e) => { setCustomEmails(e.target.value); setConfirm(false); }} placeholder={"Paste emails, one per line\nOptional CSV: email,oldTeamName,newTeamName"} />
+            <input type="file" accept=".csv,.txt" onChange={async (e) => { const f = e.target.files?.[0]; if (f) { setCustomEmails(await f.text()); setConfirm(false); } }} />
+            <p>{recipients} valid unique recipient(s)</p>
+          </>)}
           <label className="mail-label">2 · Subject</label>
           <input className="mail-input" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Urgent: Submit Round 1 on CampusCode" />
           <label className="mail-label">3 · Mail Body</label>
           <div className="mail-placeholders">
-            {["{{name}}", "{{team}}", "{{hackathon}}", "{{deadline}}"].map((ph) => (
+            {["{{name}}", "{{team}}", "{{hackathon}}", "{{deadline}}", "{{oldTeamName}}", "{{newTeamName}}"].map((ph) => (
               <button key={ph} type="button" onClick={() => setBody((b) => `${b} ${ph}`)}>{ph}</button>
             ))}
           </div>

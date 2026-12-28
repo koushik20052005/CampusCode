@@ -73,7 +73,7 @@ async function loadOwnedHackathon(req, res) {
   return hackathon;
 }
 
-const AUDIENCES = ["all","leaders","members","r1_submitted","not_submitted","selected","adaption_pending"];
+const AUDIENCES = ["all","leaders","members","r1_submitted","not_submitted","selected","adaption_pending","custom"];
 
 async function loadPeople(hackathonId) {
   const { rows } = await pool.query(
@@ -105,6 +105,31 @@ async function loadPeople(hackathonId) {
   return [...byEmail.values()];
 }
 
+function parseCustomRecipients(req, people) {
+  const raw = req.body?.customRecipients ?? req.body?.customEmails ?? "";
+  const entries = Array.isArray(raw) ? raw : String(raw).split(/\r?\n/);
+  const byEmail = new Map(people.map((p) => [p.email, p]));
+  const seen = new Set(); const out = [];
+  for (const entry of entries) {
+    let email="", oldTeamName="", newTeamName="", name="", team="";
+    if (entry && typeof entry === "object") {
+      email = String(entry.email || entry.to || "").trim().toLowerCase();
+      oldTeamName = String(entry.oldTeamName || entry.old || "").trim().slice(0,150);
+      newTeamName = String(entry.newTeamName || entry.new || "").trim().slice(0,150);
+      name = String(entry.name || "").trim().slice(0,120);
+      team = String(entry.team || "").trim().slice(0,150);
+    } else {
+      const parts = String(entry || "").split(",").map((x) => x.trim());
+      if (!parts[0] || /^email$/i.test(parts[0])) continue;
+      email = parts[0].toLowerCase(); oldTeamName = (parts[1]||"").slice(0,150); newTeamName = (parts[2]||"").slice(0,150);
+    }
+    if (!EMAIL_RE.test(email) || seen.has(email)) continue;
+    seen.add(email);
+    const match = byEmail.get(email);
+    out.push({ email, name: name || match?.name || "there", team: team || newTeamName || match?.team || "your team", ccId: match?.ccId || "", role: match?.role || "MEMBER", oldTeamName, newTeamName: newTeamName || match?.team || "" });
+  }
+  return out.slice(0, 2000);
+}
 function filterAudience(people, audience) {
   switch (audience) {
     case "leaders": return people.filter((p) => p.role === "LEADER");
@@ -190,7 +215,8 @@ export async function mailTest(req, res) {
       .replaceAll("{{name}}", "there").replaceAll("{{team}}", "your team")
       .replaceAll("{{ccId}}", "").replaceAll("{{event}}", hackathon.title)
       .replaceAll("{{hackathon}}", hackathon.title)
-      .replaceAll("{{deadline}}", String(req.body?.deadline || ""));
+      .replaceAll("{{deadline}}", String(req.body?.deadline || ""))
+      .replaceAll("{{oldTeamName}}", "old team").replaceAll("{{newTeamName}}", "new team");
     const customBody = String(req.body?.bodyTemplate || "").trim().slice(0, 8000);
     const customSubject = String(req.body?.subject || "").trim().slice(0, 200);
     const text = customBody ? fillTest(customBody) : `Hi,\n\nThis is a test mail from CampusCode for "${hackathon.title}" via ZeptoMail. If this landed in your Primary inbox, bulk participant mail is ready.\n\nTeam CampusCode\nhttps://www.campuscode.co.in`;
@@ -225,7 +251,9 @@ export async function mailParticipants(req, res) {
       return res.status(400).json({ success: false, message: "Subject and body are required." });
     }
 
-    const people = filterAudience(await loadPeople(hackathon.id), audience);
+    const allPeople = await loadPeople(hackathon.id);
+    const people = audience === "custom" ? parseCustomRecipients(req, allPeople) : filterAudience(allPeople, audience);
+    if (audience === "custom" && !people.length) return res.status(400).json({ success: false, message: "Paste at least one valid custom email." });
 
     if (dryRun) {
       return res.json({
@@ -256,7 +284,9 @@ export async function mailParticipants(req, res) {
           .replaceAll("{{ccId}}", p.ccId || "")
           .replaceAll("{{event}}", hackathon.title)
           .replaceAll("{{hackathon}}", hackathon.title)
-          .replaceAll("{{deadline}}", deadline);
+          .replaceAll("{{deadline}}", deadline)
+          .replaceAll("{{oldTeamName}}", p.oldTeamName || "")
+          .replaceAll("{{newTeamName}}", p.newTeamName || p.team || "");
       const text = fill(bodyTemplate);
       return { to: p.email, toName: p.name, subject: fill(subject), text, html: toHtml(text) };
     });
