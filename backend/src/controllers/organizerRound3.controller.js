@@ -175,8 +175,7 @@ export const getRound3Submissions = async (
         WHERE r3.hackathon_id = $1
 
         ORDER BY
-          r3.score DESC NULLS LAST,
-          r3.submitted_at ASC
+          r3.submitted_at ASC NULLS LAST
         `,
         [hackathonId]
       );

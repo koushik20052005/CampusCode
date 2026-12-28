@@ -234,8 +234,8 @@ export const getRound2Submissions =
           WHERE rs.hackathon_id = $1
 
           ORDER BY
-            rs.submitted_at DESC NULLS LAST,
-            rs.created_at DESC
+            rs.submitted_at ASC NULLS LAST,
+            rs.created_at ASC
           `,
           [hackathonId]
         );
