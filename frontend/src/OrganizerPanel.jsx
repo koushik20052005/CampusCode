@@ -5120,7 +5120,7 @@ function OrganizerSubmissionModal({
             submission?.pdf) && (
             <div className="organizer-review-detail-card organizer-review-detail-wide">
               <span>
-                PDF / DOCUMENT
+                {round === 3 ? "GOOGLE DRIVE FOLDER" : "PDF / DOCUMENT"}
               </span>
 
               <a
@@ -5135,7 +5135,7 @@ function OrganizerSubmissionModal({
                 rel="noreferrer"
               >
                 <Send size={15} />
-                Open submitted PDF ↗
+                {round === 3 ? "Open Drive folder ↗" : "Open submitted PDF ↗"}
               </a>
             </div>
           )}

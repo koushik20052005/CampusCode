@@ -139,9 +139,11 @@ export const getRound3Submissions = async (
           r3.team_id,
           r3.submitted_by,
 
+          r3.pdf_url,
           r3.github_url,
           r3.demo_url,
           r3.project_description,
+          r3.organizer_note,
 
           r3.status,
           r3.decision,
