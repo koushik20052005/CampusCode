@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import SiteHeader from "../landing/SiteHeader.jsx";
 import R4Footer from "../landing/R4Footer.jsx";
@@ -12,6 +12,13 @@ const UNSTOP = "https://unstop.com/p/adaptbuildx-campus-code-1905771";
 
 export default function AdaptBuildXEvent() {
   const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    const el = document.documentElement; const body = document.body;
+    const prevEl = el.style.overflowY; const prevBody = body.style.overflowY;
+    el.style.overflowY = "auto"; body.style.overflowY = "auto";
+    window.scrollTo(0,0);
+    return () => { el.style.overflowY = prevEl; body.style.overflowY = prevBody; };
+  }, []);
   return (
     <div className="cc-landing app-shell">
       <SiteHeader menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
