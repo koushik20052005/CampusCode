@@ -1046,7 +1046,8 @@ export async function getPublicHackathons(req, res) {
         h.status,
         h.event_type,
         h.max_team_size,
-        h.banner_web_url
+        h.banner_web_url,
+        (SELECT COUNT(*)::int FROM hackathon_participants hp WHERE hp.hackathon_id = h.id) AS participant_count
       FROM hackathons h
       WHERE h.publication_status = 'PUBLISHED'
         AND h.status IN ('OPEN', 'LIVE')
