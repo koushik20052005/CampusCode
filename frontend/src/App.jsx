@@ -20,6 +20,7 @@ import AdminPanel from "./AdminPanel";
 import PartnerPanel from "./PartnerPanel";
 import PublicDigitalCard from "./pages/PublicDigitalCard";
 import PublicVerify from "./pages/PublicVerify";
+import AdaptBuildXEvent from "./pages/AdaptBuildXEvent";
 
 
 
@@ -486,7 +487,8 @@ function App() {
             FALLBACK
         =================================================== */}
 
-        <Route
+                <Route path="/events/adaptbuildx" element={<AdaptBuildXEvent />} />
+<Route
           path="*"
           element={
             <Navigate

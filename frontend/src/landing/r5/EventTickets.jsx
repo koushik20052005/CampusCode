@@ -18,7 +18,7 @@ export default function EventTickets({ events }) {
               {event.status === 'LIVE' && <span aria-hidden="true" className="arena-status-dot" />}
               {event.status}
             </span>
-            <a href="/register" className="arena-explore" aria-label={`Explore ${event.title}`}>Explore <span aria-hidden="true">↗</span></a>
+            <a href={event.href || "/register"} className="arena-explore" aria-label={`Explore ${event.title}`}>Explore <span aria-hidden="true">↗</span></a>
           </div>
         </article>
       ))}
