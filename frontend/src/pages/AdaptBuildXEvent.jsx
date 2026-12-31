@@ -1,4 +1,9 @@
+import React, { useState } from "react";
 import { Link } from "react-router-dom";
+import SiteHeader from "../landing/SiteHeader.jsx";
+import R4Footer from "../landing/R4Footer.jsx";
+import "../landing/landing.css";
+import "../landing/r4-footer.css";
 import "./AdaptBuildXEvent.css";
 
 const BANNER = "https://d8it4huxumps7.cloudfront.net/uploads/images/opportunity/banner/6b3654b8addeb_adaptbuildx.png";
@@ -6,12 +11,11 @@ const WHATSAPP = "https://chat.whatsapp.com/KN2svZHtJYI5eGSMlEUm2t";
 const UNSTOP = "https://unstop.com/p/adaptbuildx-campus-code-1905771";
 
 export default function AdaptBuildXEvent() {
+  const [menuOpen, setMenuOpen] = useState(false);
   return (
+    <div className="cc-landing app-shell">
+      <SiteHeader menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
     <main className="abx-page">
-      <header className="abx-top">
-        <Link to="/" className="abx-brand"><span className="abx-bars"><i/><i/><i/></span>CampusCode</Link>
-        <nav><Link to="/login">Login</Link><Link className="abx-btn small" to="/register">Register</Link></nav>
-      </header>
       <section className="abx-hero">
         <img src={BANNER} alt="AdaptBuildX — Official Partner Adaption, Powered By Unstop, prize pool Rs 25,000" />
         <p className="abx-eyebrow">National Online Hackathon · Official Partner: Adaption · Powered By Unstop</p>
@@ -43,7 +47,8 @@ export default function AdaptBuildXEvent() {
           <Link className="abx-btn" to="/register">Create CampusCode Account</Link>
         </div>
       </section>
-      <footer className="abx-footer">AdaptBuildX by CampusCode · Official Partner Adaption · Powered By Unstop</footer>
     </main>
+      <R4Footer />
+    </div>
   );
 }
