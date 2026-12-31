@@ -23,3 +23,16 @@
 .cc-landing .abx-cta .abx-btn.primary{background:#8bcf19;color:#111 !important}
 .cc-landing .abx-grid article,.cc-landing .abx-rounds article{background:#fff;border:2px solid #111;border-radius:22px;box-shadow:6px 6px 0 rgba(17,17,17,.12)}
 .cc-landing .abx-cta{background:#111;border:2px solid #111;box-shadow:8px 8px 0 #8bcf19}
+/* Student panel overview exact card style */
+.cc-landing .abx-page{background:#f4f4ef}
+.cc-landing .abx-grid article,.cc-landing .abx-rounds article{border:1px solid #deded8;background:#fff;border-radius:0;box-shadow:none;padding:24px}
+.cc-landing .abx-grid h2,.cc-landing .abx-rounds h3{font-size:28px;letter-spacing:-.04em;color:#111}
+.cc-landing .abx-grid p,.cc-landing .abx-grid li,.cc-landing .abx-rounds p{font-size:16px;line-height:1.7;color:#444}
+.cc-landing .student-panel-title{display:flex;justify-content:space-between;border-bottom:1px solid #e3e3dd;padding-bottom:16px;margin-bottom:16px}
+.cc-landing .student-panel-title span{font:500 11px 'DM Mono',monospace;color:#777;letter-spacing:.15em}
+.cc-landing .abx-rounds h2{font-size:36px;letter-spacing:-.04em}
+.cc-landing .abx-rounds article span{font:500 11px 'DM Mono',monospace;color:#687f22;letter-spacing:.12em}
+.cc-landing .abx-registered{background:#fff;color:#111;border:1px solid #deded8;border-radius:0}
+.cc-landing .abx-registered span{color:#777}.cc-landing .abx-registered small{color:#666}
+.cc-landing .abx-cta{background:#0b0b0b;border:1px solid #222;border-radius:0;box-shadow:none}
+.cc-landing .abx-cta h2{font-size:34px}.cc-landing .abx-cta p{font-size:16px}

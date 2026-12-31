@@ -40,9 +40,9 @@ export default function AdaptBuildXEvent() {
         <div className="abx-registered"><span>Registered Students</span><strong>{registered === null ? "—" : registered}</strong><small>Registrations open 1 Jan 2027 · Team 1–4</small></div>
       </section>
       <section className="abx-grid">
-        <article><h2>₹25,000 Prize Pool</h2><ul><li>1st — ₹8,000</li><li>2nd — ₹5,000</li><li>3rd — ₹3,000</li><li>9 winners — ₹1,000 each</li></ul></article>
-        <article><h2>Adaption Credits</h2><p><b>500 credits</b> for every participant in Round 1 prototyping.</p><p><b>+500 credits</b> for teams advancing to Round 2.</p></article>
-        <article><h2>Who can join?</h2><p>College students, team size 1–4, cross-college teams allowed, free entry, fully online.</p></article>
+        <article className="student-panel-card"><div className="student-panel-title"><span>PRIZE POOL</span></div><h2>₹25,000 Prize Pool</h2><ul><li>1st — ₹8,000</li><li>2nd — ₹5,000</li><li>3rd — ₹3,000</li><li>9 winners — ₹1,000 each</li></ul></article>
+        <article className="student-panel-card"><div className="student-panel-title"><span>ADAPTION CREDITS</span></div><h2>Adaption Credits</h2><p><b>500 credits</b> for every participant in Round 1 prototyping.</p><p><b>+500 credits</b> for teams advancing to Round 2.</p></article>
+        <article className="student-panel-card"><div className="student-panel-title"><span>WHO CAN JOIN</span></div><h2>Who can join?</h2><p>College students, team size 1–4, cross-college teams allowed, free entry, fully online.</p></article>
       </section>
       <section className="abx-rounds">
         <h2>Rounds</h2>
