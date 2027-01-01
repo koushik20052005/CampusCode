@@ -3928,6 +3928,8 @@ function OrganizerSubmissions({
   const [reviewScore, setReviewScore] = useState("");
   const [reviewFeedback, setReviewFeedback] = useState("");
   const [reviewBusy, setReviewBusy] = useState("");
+  const [confirmDeleteSubmission, setConfirmDeleteSubmission] = useState(false);
+  const [deletingSubmission, setDeletingSubmission] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [bulkProgress, setBulkProgress] = useState(null);
   const loadSeq = useRef(0);
@@ -4021,6 +4023,7 @@ function OrganizerSubmissions({
 
   useEffect(() => {
     setSelectedSubmission(null);
+    setConfirmDeleteSubmission(false);
     setReviewFeedback("");
     setReviewScore("");
     load(round);
@@ -4029,6 +4032,7 @@ function OrganizerSubmissions({
   const openSubmission = (submission) => {
     setError("");
     setReviewBusy("");
+    setConfirmDeleteSubmission(false);
     setSelectedSubmission(submission);
     // The saved team score lives at different paths per round —
     // R1: decision.score | R2: organizer_decision.score | R3: score.
@@ -4055,7 +4059,8 @@ function OrganizerSubmissions({
   };
 
   const closeSubmission = () => {
-    if (reviewBusy) return;
+    if (reviewBusy || deletingSubmission) return;
+    setConfirmDeleteSubmission(false);
     // v6.9: keep reviewFeedback so a typed-but-unsaved note is never silently lost
     setSelectedSubmission(null);
     setReviewScore("");
@@ -4274,6 +4279,40 @@ function OrganizerSubmissions({
       setError(e.message || "Unable to save Round 3 review.");
     } finally {
       setReviewBusy("");
+    }
+  };
+
+  // Delete this round's submission (and its decision/score) so the
+  // student team can submit again. Team and other rounds stay.
+  const deleteSubmission = async () => {
+    const submissionId = selectedSubmission?.id || selectedSubmission?.submission_id;
+    if (!submissionId) {
+      setError("Submission ID is missing.");
+      return;
+    }
+    if (!confirmDeleteSubmission) {
+      setConfirmDeleteSubmission(true);
+      return;
+    }
+    setDeletingSubmission(true);
+    setError("");
+    setMessage("");
+    try {
+      await apiFetch(`/organizer/round${round}/submissions/${submissionId}`, {
+        method: "DELETE",
+      });
+      setMessage(
+        `Round ${round} submission deleted. The team can submit again.`
+      );
+      setConfirmDeleteSubmission(false);
+      setSelectedSubmission(null);
+      setReviewFeedback("");
+      setReviewScore("");
+      await load(round);
+    } catch (e) {
+      setError(e.message || `Unable to delete Round ${round} submission.`);
+    } finally {
+      setDeletingSubmission(false);
     }
   };
 
@@ -4543,6 +4582,10 @@ function OrganizerSubmissions({
           onDecision={saveDecision}
           onRound3Decision={reviewRound3}
           onSaveDraft={saveFeedbackDraft}
+          confirmDeleteSubmission={confirmDeleteSubmission}
+          setConfirmDeleteSubmission={setConfirmDeleteSubmission}
+          deletingSubmission={deletingSubmission}
+          onDeleteSubmission={deleteSubmission}
         />
       )}
     </>
@@ -4636,6 +4679,10 @@ function OrganizerSubmissionModal({
   onDecision,
   onRound3Decision,
   onSaveDraft,
+  confirmDeleteSubmission,
+  setConfirmDeleteSubmission,
+  deletingSubmission,
+  onDeleteSubmission,
 }) {
   const id =
     submission?.id ||
@@ -5322,6 +5369,46 @@ function OrganizerSubmissionModal({
               Accept / Select
             </button>
           </div>
+        </div>
+
+        {/* DELETE SUBMISSION — student can resubmit */}
+        <div className="organizer-submission-delete">
+          {confirmDeleteSubmission ? (
+            <>
+              <p>
+                Delete this Round {round} submission? Student can submit
+                again. The team, its members and other rounds stay. This
+                cannot be undone.
+              </p>
+              <div className="organizer-submission-delete-actions">
+                <button
+                  type="button"
+                  className="organizer-submission-delete-cancel"
+                  onClick={() => setConfirmDeleteSubmission(false)}
+                  disabled={deletingSubmission}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="organizer-submission-delete-confirm"
+                  onClick={onDeleteSubmission}
+                  disabled={deletingSubmission}
+                >
+                  {deletingSubmission ? "Deleting…" : "Confirm delete submission"}
+                </button>
+              </div>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="organizer-submission-delete-btn"
+              onClick={onDeleteSubmission}
+              disabled={!!reviewBusy || deletingSubmission}
+            >
+              Delete submission
+            </button>
+          )}
         </div>
       </div>
     </div>

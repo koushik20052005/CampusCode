@@ -6,6 +6,8 @@ import {
   saveRound3FeedbackDraft,
 } from "../controllers/organizerRound3.controller.js";
 
+import { deleteRoundSubmission } from "../controllers/organizerDeleteSubmission.controller.js";
+
 import {
   requireAuth,
   requireRole,
@@ -38,6 +40,18 @@ router.patch(
   requireAuth,
   requireRole("ORGANIZER", "ADMIN"),
   saveRound3FeedbackDraft
+);
+
+/* =========================================================
+   DELETE ROUND 3 SUBMISSION (student can resubmit)
+   DELETE /api/organizer/round3/submissions/:submissionId
+========================================================= */
+
+router.delete(
+  "/submissions/:submissionId",
+  requireAuth,
+  requireRole("ORGANIZER", "ADMIN"),
+  deleteRoundSubmission(3)
 );
 
 export default router;

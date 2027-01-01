@@ -1796,6 +1796,56 @@ body,
   cursor: default !important;
 }
 
+/* Organizer delete submission (student can resubmit).
+   Unscoped: the submission modal portals to document.body. */
+.organizer-submission-delete {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #f0e2e2;
+}
+.organizer-submission-delete p {
+  margin: 0 0 12px;
+  color: #7a2e2e;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.organizer-submission-delete-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.organizer-submission-delete-btn,
+.organizer-submission-delete-cancel,
+.organizer-submission-delete-confirm {
+  padding: 9px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.organizer-submission-delete-btn {
+  border: 1px solid #f0c9c9;
+  background: #fff7f7;
+  color: #b42318;
+}
+.organizer-submission-delete-cancel {
+  border: 1px solid #e7e2ef;
+  background: #ffffff;
+  color: #17152b;
+}
+.organizer-submission-delete-confirm {
+  border: 1px solid #b42318;
+  background: #b42318;
+  color: #ffffff;
+}
+.organizer-submission-delete-btn:disabled,
+.organizer-submission-delete-confirm:disabled,
+.organizer-submission-delete-cancel:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
 /* ---------- RuleBot: proper response box ---------- */
 .organizer-page .rulebot-grid {
   gap: 16px !important;
