@@ -978,6 +978,11 @@ function Hackathons({
   const [dateStart, setDateStart] = useState("");
   const [dateEnd, setDateEnd] = useState("");
   const [datesMsg, setDatesMsg] = useState("");
+  /* Prize pool editor: per-event prize_pool / prize_details */
+  const [prizesOpenId, setPrizesOpenId] = useState(null);
+  const [prizePool, setPrizePool] = useState("");
+  const [prizeDetails, setPrizeDetails] = useState("");
+  const [prizesMsg, setPrizesMsg] = useState("");
   const [justPublished, setJustPublished] = useState("");
   /* Sponsors with backlinks: per-event sponsor manager state */
   const [sponsorsOpenId, setSponsorsOpenId] = useState(null);
@@ -1577,6 +1582,32 @@ function Hackathons({
     });
   };
 
+  const openPrizesEditor = (h) => {
+    setPrizesOpenId(h.id);
+    setPrizePool(h.prize_pool || "");
+    setPrizeDetails(h.prize_details || "");
+    setPrizesMsg("");
+  };
+
+  const savePrizes = async (h) => {
+    setPrizesMsg("");
+    await action(`prizes-${h.id}`, async () => {
+      try {
+        await apiFetch(`/hackathons/${h.id}/prizes`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            prize_pool: prizePool.trim(),
+            prize_details: prizeDetails.trim(),
+          }),
+        });
+        setPrizesMsg("Prizes saved.");
+        await onRefresh();
+      } catch (e) {
+        setPrizesMsg(e.message || "Could not save prizes.");
+      }
+    });
+  };
+
   const action = async (key, fn) => {
     setBusy(key);
     try {
@@ -1664,6 +1695,7 @@ function Hackathons({
                     {h.event_type === "quiz" && <span className="status-pill">QUIZ</span>}
                     {(h.banner_web_url || h.banner_mobile_url) && <span className="status-pill">BANNER SET</span>}
                     {h.invite_only && <span className="status-pill">INVITE ONLY</span>}
+                    {h.prize_pool && <span className="status-pill">PRIZES {h.prize_pool}</span>}
                     <span className={`status-pill ${statusClass(state)}`}>{state}</span>
                   </div>
                   <p className="hack-meta">{h.track || "No track"} · {h.location || "Online"}</p>
@@ -1693,6 +1725,10 @@ function Hackathons({
 
                     <button className="outline-btn small" onClick={() => openDatesEditor(h)}>
                       Dates
+                    </button>
+
+                    <button className="outline-btn small" onClick={() => openPrizesEditor(h)}>
+                      Prizes
                     </button>
 
                     <button className="outline-btn small" onClick={() => openSponsorsEditor(h)}>
@@ -1796,6 +1832,33 @@ function Hackathons({
                           {busy === `dates-${h.id}` ? <LoaderCircle size={13} className="spin"/> : null} Save dates
                         </button>
                         <button className="outline-btn small" onClick={() => setDatesOpenId(null)}>Close</button>
+                      </div>
+                    </div>
+                  )}
+
+                  {String(prizesOpenId) === String(h.id) && (
+                    <div className="hack-banner-editor">
+                      <label>PRIZE POOL</label>
+                      <input
+                        type="text"
+                        value={prizePool}
+                        onChange={(e) => setPrizePool(e.target.value)}
+                        placeholder="₹25,000"
+                      />
+                      <label>PRIZE DETAILS — ONE PRIZE PER LINE</label>
+                      <textarea
+                        rows={5}
+                        value={prizeDetails}
+                        onChange={(e) => setPrizeDetails(e.target.value)}
+                        placeholder={"1st — ₹8,000\n2nd — ₹5,000\n3rd — ₹3,000\n9 winners — ₹1,000 each"}
+                      />
+                      <p className="hack-banner-note">Shown in the student event overview PRIZES card. Works in any state, even on published/live events. Leave a field empty to clear it.</p>
+                      {prizesMsg && <p className="hack-banner-msg">{prizesMsg}</p>}
+                      <div className="hack-banner-actions">
+                        <button className="primary-btn small" disabled={busy === `prizes-${h.id}`} onClick={() => savePrizes(h)}>
+                          {busy === `prizes-${h.id}` ? <LoaderCircle size={13} className="spin"/> : null} Save prizes
+                        </button>
+                        <button className="outline-btn small" onClick={() => setPrizesOpenId(null)}>Close</button>
                       </div>
                     </div>
                   )}
@@ -2116,6 +2179,8 @@ function CreateHackathon({ onCancel, onCreate }) {
     location: "",
     expected_date: "",
     max_teams: "10",
+    prize_pool: "",
+    prize_details: "",
     // v6.17 — quiz events
     event_type: "hackathon",
     duration_minutes: "30",
@@ -2252,6 +2317,8 @@ function CreateHackathon({ onCancel, onCreate }) {
             show_timer: !!r.timer,
             submission_type: i === 0 ? (r.submissionType || "idea") : "idea",
           })),
+          prize_pool: form.prize_pool.trim() || null,
+          prize_details: form.prize_details.trim() || null,
           banner_web_url: bannerWeb.trim() || null,
           banner_mobile_url: bannerMobile.trim() || null,
         });
@@ -2392,6 +2459,12 @@ function CreateHackathon({ onCancel, onCreate }) {
               <input type="checkbox" checked={inviteOnly} onChange={(e) => setInviteOnly(e.target.checked)} />
               <span>Invite-only event — students need an invite code to join</span>
             </label>
+            <Field label="Prize Pool">
+              <input className="org-input" value={form.prize_pool} onChange={(e) => update("prize_pool", e.target.value)} placeholder="₹25,000" />
+            </Field>
+            <Field label="Prize Details — one prize per line" full>
+              <textarea className="org-input textarea" rows={4} value={form.prize_details} onChange={(e) => update("prize_details", e.target.value)} placeholder={"1st — ₹8,000\n2nd — ₹5,000\n3rd — ₹3,000\n9 winners — ₹1,000 each"} />
+            </Field>
             <Field label="Banner — web image URL">
               <input className="org-input" value={bannerWeb} onChange={(e) => setBannerWeb(e.target.value)} placeholder="https://…/banner-web.png" />
             </Field>

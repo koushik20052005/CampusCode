@@ -48,6 +48,8 @@ export async function getAvailableHackathons(req, res) {
         h.banner_mobile_url,
         h.show_timer,
         h.max_team_size,
+        h.prize_pool,
+        h.prize_details,
 
         EXISTS (
           SELECT 1
@@ -357,6 +359,8 @@ export async function getMyHackathons(req, res) {
         h.banner_mobile_url,
         h.show_timer,
         h.max_team_size,
+        h.prize_pool,
+        h.prize_details,
 
         team_data.team_id,
         team_data.team_name,
@@ -644,6 +648,12 @@ export async function getMyHackathons(req, res) {
           banner_mobile_url:
             row.banner_mobile_url || null,
 
+          prize_pool:
+            row.prize_pool || null,
+
+          prize_details:
+            row.prize_details || null,
+
           current_round_name:
             roundName,
 
@@ -736,7 +746,9 @@ export async function getMyHackathonById(
         h.registration_deadline,
         h.status,
         h.publication_status,
-        h.current_round
+        h.current_round,
+        h.prize_pool,
+        h.prize_details
 
       FROM hackathon_participants hp
 

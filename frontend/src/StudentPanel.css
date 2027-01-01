@@ -5974,6 +5974,18 @@ body.quiz-taking .student-mobile-topbar {
 .event-sponsor-card strong{font-size:16px;letter-spacing:-.02em}
 .event-sponsor-card p{margin:0;font-size:13px;line-height:1.6;color:#666}
 .event-sponsor-visit{margin-top:auto;font:500 10px 'DM Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:#6f8e18}
+.event-prizes{margin-top:16px}
+.event-prizes-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.event-prize-group{background:#fff;border:1px solid #deded8;border-radius:14px;padding:18px 20px}
+.event-prize-group strong{display:block;font-size:16px;letter-spacing:-.02em;color:#111;margin-bottom:8px}
+.event-prize-group ul{margin:0;padding-left:18px}
+.event-prize-group li{font-size:15px;line-height:1.65;color:#333}
+@media(max-width:760px){.event-prizes-grid{grid-template-columns:1fr}}
+.event-prize-main{margin-bottom:16px}
+.event-prize-pool{display:block;font-size:34px;line-height:1.1;letter-spacing:-.03em;color:#111}
+.event-prize-pool-label{display:block;font:500 10px 'DM Mono',monospace;letter-spacing:.14em;color:#6f8e18;margin:4px 0 10px}
+.event-prize-main ul{margin:0;padding-left:18px}
+.event-prize-main li{font-size:15px;line-height:1.65;color:#333}
 
 /* =========================================================
    EVENT CARDS — Option A "Banner-first" (picked 18 Dec 2026)

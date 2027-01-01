@@ -16,6 +16,7 @@ import {
   deleteHackathon,
   updateHackathonStatus,
   updateHackathonBanner,
+  updateHackathonPrizes,
   updateHackathonDates,
 
   submitHackathonForApproval,
@@ -461,6 +462,22 @@ router.patch(
   requireAuth,
   requireRole("ORGANIZER", "ADMIN"),
   updateHackathonBanner
+);
+
+/*
+|--------------------------------------------------------------------------
+| UPDATE EVENT PRIZES
+|
+| PATCH /api/hackathons/:id/prizes
+| Body: { prize_pool, prize_details } — free text, "" clears.
+| Organizer of the event, or ADMIN. Editable in any state.
+*/
+
+router.patch(
+  "/:id/prizes",
+  requireAuth,
+  requireRole("ORGANIZER", "ADMIN"),
+  updateHackathonPrizes
 );
 
 /*

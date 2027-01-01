@@ -963,7 +963,7 @@ function StudentRoundFlow({ rounds, roundStates, onGoToRound, eventCompleted }) 
 /* Sponsors with backlinks — sponsor cards on the student event
    page. Clicking a card opens the brand website (the backlink
    sponsors asked for). Hidden entirely when no sponsors. */
-function EventSponsors({ hackathonId }) {
+function EventSponsors({ hackathonId, prizePool, prizeDetails }) {
   const [sponsors, setSponsors] = useState([]);
 
   useEffect(() => {
@@ -977,9 +977,54 @@ function EventSponsors({ hackathonId }) {
     return () => { alive = false; };
   }, [hackathonId]);
 
-  if (!sponsors.length) return null;
+  const poolText = String(prizePool || "").trim();
+  const detailLines = String(prizeDetails || "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const hasHackathonPrizes = Boolean(poolText || detailLines.length);
+
+  const prizeEntries = sponsors
+    .map((sponsor) => {
+      const lines = (Array.isArray(sponsor.prizes) ? sponsor.prizes : [])
+        .map((line) => String(line || "").trim())
+        .filter(Boolean);
+      if (!lines.length && sponsor.prize_text) {
+        lines.push(String(sponsor.prize_text).trim());
+      }
+      return { sponsor, lines: lines.filter(Boolean) };
+    })
+    .filter((entry) => entry.lines.length);
 
   return (
+    <>
+    {(hasHackathonPrizes || prizeEntries.length > 0) && (
+      <div className="student-panel-card event-prizes">
+        <div className="student-panel-title"><span>PRIZES</span></div>
+        {hasHackathonPrizes && (
+          <div className="event-prize-main">
+            {poolText && <strong className="event-prize-pool">{poolText}</strong>}
+            {poolText && <span className="event-prize-pool-label">PRIZE POOL</span>}
+            {detailLines.length > 0 && (
+              <ul>
+                {detailLines.map((line, i) => <li key={i}>{line}</li>)}
+              </ul>
+            )}
+          </div>
+        )}
+        <div className="event-prizes-grid">
+          {prizeEntries.map(({ sponsor, lines }) => (
+            <div key={sponsor.id} className="event-prize-group">
+              <strong>{sponsor.name}</strong>
+              <ul>
+                {lines.map((line, i) => <li key={i}>{line}</li>)}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </div>
+    )}
+    {sponsors.length > 0 && (
     <div className="student-panel-card event-sponsors">
       <div className="student-panel-title"><span>OUR SPONSORS</span></div>
       <div className="event-sponsors-grid">
@@ -1002,6 +1047,8 @@ function EventSponsors({ hackathonId }) {
         ))}
       </div>
     </div>
+    )}
+    </>
   );
 }
 
@@ -1150,7 +1197,11 @@ function RegistrationDetail({ registration, onBack, bare, onGoToRounds, onGoToTe
             showTimer={selectedRound?.show_timer ?? (registration?.show_timer === true || registration?.hackathon?.show_timer === true)}
           />
         )}
-        <EventSponsors hackathonId={id} />
+        <EventSponsors
+          hackathonId={id}
+          prizePool={registration?.prize_pool ?? registration?.hackathon?.prize_pool}
+          prizeDetails={registration?.prize_details ?? registration?.hackathon?.prize_details}
+        />
         </>
       )}
     </section>

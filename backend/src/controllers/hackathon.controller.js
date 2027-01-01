@@ -2,6 +2,17 @@ import pool from "../config/db.js";
 import { awardHype } from "../services/hype.service.js";
 import { getPagination, buildPaginationMeta } from "../utils/pagination.js";
 
+/* Prize fields are free text ("₹25,000", "$500 credits").
+   undefined = not sent (keep current), "" = clear. */
+function cleanPrizeText(value, maxLength, label) {
+  if (value === undefined || value === null) return undefined;
+  const text = String(value).trim();
+  if (text.length > maxLength) {
+    throw new Error(`${label} is too long (max ${maxLength} characters).`);
+  }
+  return text || null;
+}
+
 export async function createHackathon(req, res) {
   try {
     const {
@@ -19,6 +30,8 @@ export async function createHackathon(req, res) {
       banner_mobile_url,
       max_team_size,
       invite_only,
+      prize_pool,
+      prize_details,
     } = req.body;
 
     // v6.17 — quiz events: same row, event_type = 'quiz'. Quiz-only
@@ -106,6 +119,15 @@ export async function createHackathon(req, res) {
       }
     }
 
+    let cleanPrizePool;
+    let cleanPrizeDetails;
+    try {
+      cleanPrizePool = cleanPrizeText(prize_pool, 200, "Prize pool") ?? null;
+      cleanPrizeDetails = cleanPrizeText(prize_details, 4000, "Prize details") ?? null;
+    } catch (validationError) {
+      return res.status(400).json({ success: false, message: validationError.message });
+    }
+
     const expectedDate = expected_date || start_date || null;
     const optionalEndDate = end_date || null;
     const optionalRegistrationDeadline =
@@ -131,9 +153,11 @@ export async function createHackathon(req, res) {
         banner_web_url,
         banner_mobile_url,
         max_team_size,
-        invite_only
+        invite_only,
+        prize_pool,
+        prize_details
       )
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14,$15,$16,$17,$18)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14,$15,$16,$17,$18,$19,$20)
       RETURNING *
       `,
       [
@@ -161,6 +185,8 @@ export async function createHackathon(req, res) {
           : null,
         teamSize,
         invite_only === true || invite_only === "true",
+        cleanPrizePool,
+        cleanPrizeDetails,
       ]
     );
 
@@ -997,6 +1023,8 @@ export async function getHackathons(req, res) {
         h.banner_mobile_url,
         h.invite_only,
         h.max_team_size,
+        h.prize_pool,
+        h.prize_details,
         h.created_at,
         h.updated_at
       FROM hackathons h
@@ -1046,6 +1074,8 @@ export async function getPublicHackathons(req, res) {
         h.status,
         h.event_type,
         h.max_team_size,
+        h.prize_pool,
+        h.prize_details,
         h.banner_web_url,
         (SELECT COUNT(*)::int FROM hackathon_participants hp WHERE hp.hackathon_id = h.id) AS participant_count
       FROM hackathons h
@@ -1300,6 +1330,71 @@ export async function updateHackathonBanner(req, res) {
   }
 }
 
+/* Prize editor: display-only like banners, editable in any
+   state (draft, published, live) so a published event like
+   AdaptBuildX can set/update its prize pool. Organizer of the
+   event, or ADMIN. "" clears a field, omitted keeps it. */
+export async function updateHackathonPrizes(req, res) {
+  try {
+    const { id } = req.params;
+    const { prize_pool, prize_details } = req.body || {};
+
+    let nextPool;
+    let nextDetails;
+    try {
+      nextPool = cleanPrizeText(prize_pool, 200, "Prize pool");
+      nextDetails = cleanPrizeText(prize_details, 4000, "Prize details");
+    } catch (validationError) {
+      return res.status(400).json({ success: false, message: validationError.message });
+    }
+
+    if (nextPool === undefined && nextDetails === undefined) {
+      return res.status(400).json({
+        success: false,
+        message: "Nothing to update. Send prize_pool and/or prize_details.",
+      });
+    }
+
+    const existing = await pool.query(
+      `SELECT id, organizer_id, prize_pool, prize_details FROM hackathons WHERE id = $1`,
+      [id]
+    );
+    if (existing.rows.length === 0) {
+      return res.status(404).json({ success: false, message: "Hackathon not found" });
+    }
+    const hackathon = existing.rows[0];
+    if (req.user.role !== "ADMIN" && String(hackathon.organizer_id) !== String(req.user.id)) {
+      return res.status(403).json({
+        success: false,
+        message: "Only this event's organizer can change its prizes.",
+      });
+    }
+
+    const result = await pool.query(
+      `
+      UPDATE hackathons
+      SET prize_pool = $1, prize_details = $2, updated_at = NOW()
+      WHERE id = $3
+      RETURNING id, title, prize_pool, prize_details
+      `,
+      [
+        nextPool === undefined ? hackathon.prize_pool : nextPool,
+        nextDetails === undefined ? hackathon.prize_details : nextDetails,
+        id,
+      ]
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Prizes saved.",
+      hackathon: result.rows[0],
+    });
+  } catch (error) {
+    console.error("UPDATE HACKATHON PRIZES ERROR:", error);
+    return res.status(500).json({ success: false, message: "Could not save prizes." });
+  }
+}
+
 export async function getHackathonById(req, res) {
   try {
     const { id } = req.params;
@@ -1326,6 +1421,8 @@ export async function getHackathonById(req, res) {
         h.show_timer,
         h.invite_only,
         h.max_team_size,
+        h.prize_pool,
+        h.prize_details,
         h.status,
         h.approval_status,
         h.approval_feedback,
@@ -1378,6 +1475,8 @@ export async function updateHackathon(req, res) {
       max_teams,
       max_team_size,
       invite_only,
+      prize_pool,
+      prize_details,
     } = req.body;
 
     const existing = await pool.query(
@@ -1385,7 +1484,7 @@ export async function updateHackathon(req, res) {
       SELECT
         id, title, description, organizer_id, track, location,
         start_date, end_date, registration_deadline, max_teams,
-        max_team_size, invite_only,
+        max_team_size, invite_only, prize_pool, prize_details,
         status, approval_status, approval_feedback,
         approved_by, approved_at, publication_status,
         published_at, published_by, current_round, settings,
@@ -1499,6 +1598,17 @@ export async function updateHackathon(req, res) {
     const updatedInviteOnly =
       invite_only !== undefined ? !!invite_only : !!hackathon.invite_only;
 
+    let updatedPrizePool;
+    let updatedPrizeDetails;
+    try {
+      const nextPool = cleanPrizeText(prize_pool, 200, "Prize pool");
+      const nextDetails = cleanPrizeText(prize_details, 4000, "Prize details");
+      updatedPrizePool = nextPool === undefined ? hackathon.prize_pool : nextPool;
+      updatedPrizeDetails = nextDetails === undefined ? hackathon.prize_details : nextDetails;
+    } catch (validationError) {
+      return res.status(400).json({ success: false, message: validationError.message });
+    }
+
     const result = await pool.query(
       `
       UPDATE hackathons
@@ -1513,8 +1623,10 @@ export async function updateHackathon(req, res) {
         max_teams = $8,
         max_team_size = $9,
         invite_only = $10,
+        prize_pool = $11,
+        prize_details = $12,
         updated_at = NOW()
-      WHERE id = $11
+      WHERE id = $13
       RETURNING *
       `,
       [
@@ -1528,6 +1640,8 @@ export async function updateHackathon(req, res) {
         updatedMaxTeams,
         updatedTeamSize,
         updatedInviteOnly,
+        updatedPrizePool,
+        updatedPrizeDetails,
         id,
       ]
     );
@@ -1959,6 +2073,8 @@ export async function getOrganizerHackathons(req, res) {
         h.show_timer,
         h.invite_only,
         h.max_team_size,
+        h.prize_pool,
+        h.prize_details,
         h.created_at,
         h.updated_at,
         (

@@ -103,7 +103,7 @@ export async function listHackathonSponsors(req, res) {
     const result = await pool.query(
       `
       SELECT id, hackathon_id, name, logo_url, website_url,
-             prize_text, sort_order, created_at, updated_at
+             prize_text, prizes, category, sort_order, created_at, updated_at
       FROM hackathon_sponsors
       WHERE hackathon_id = $1
       ORDER BY sort_order ASC, created_at ASC
