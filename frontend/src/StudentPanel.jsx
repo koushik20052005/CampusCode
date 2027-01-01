@@ -4987,7 +4987,7 @@ function StudentResultsPage() {
               image="/results-empty.webp"
               imageAlt="Trophy and sealed results envelope"
               title="RESULTS NOT PUBLISHED YET"
-              text="Results will appear here once the organizer publishes them."
+              text="Results will be visible after results are announced."
             />
           )}
         </div>}
@@ -5075,7 +5075,7 @@ function StudentLeaderboardPage() {
             ))}
           </div>
         ) : (
-          <EmptyState image="/leaderboard-empty.webp" imageAlt="Empty winners podium" title="STANDINGS COMING SOON" text="Leaderboard will appear here once standings are published." />
+          <EmptyState image="/leaderboard-empty.webp" imageAlt="Empty winners podium" title="STANDINGS COMING SOON" text="Leaderboard will be visible after results are announced." />
         )}
       </div>
     </section>

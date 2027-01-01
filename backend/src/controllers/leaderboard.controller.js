@@ -108,6 +108,47 @@ export async function getFinalLeaderboard(req, res) {
     }
 
     /* -------------------------------------------------------
+       RESULTS-ANNOUNCED GATE (students only)
+
+       Accepting/scoring a team in Round 3 must not put it on
+       the student leaderboard. Students see standings only
+       after results are announced, which is the approved
+       result request (admin approval publishes results and
+       sets current_round = 4). Hackathon status COMPLETED
+       alone is NOT announcement: completing Round 3 also
+       sets status COMPLETED with current_round = 3.
+       Organizer/Admin preview above is unchanged.
+    ------------------------------------------------------- */
+
+    if (userRole === "STUDENT") {
+      const approvedResult = await pool.query(
+        `
+          SELECT id
+          FROM result_requests
+          WHERE hackathon_id = $1
+            AND status = 'APPROVED'
+          LIMIT 1
+        `,
+        [hackathonId]
+      );
+
+      const resultsAnnounced =
+        approvedResult.rows.length > 0 ||
+        Number(hackathon.current_round) >= 4;
+
+      if (!resultsAnnounced) {
+        return res.status(403).json({
+          success: false,
+          results_published: false,
+          total_teams: 0,
+          leaderboard: [],
+          message:
+            "Leaderboard will be visible after results are announced.",
+        });
+      }
+    }
+
+    /* -------------------------------------------------------
        GET R3 LEADERBOARD
 
        R3 is the final manual evaluation round.

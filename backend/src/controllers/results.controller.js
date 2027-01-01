@@ -62,7 +62,26 @@ export async function getHackathonResults(req, res) {
       req.user.role === "ORGANIZER" &&
       req.user.id === hackathon.organizer_id;
 
-    const isPublished = hackathon.status === "COMPLETED";
+    // Results are announced only when the result request is
+    // APPROVED (admin approval publishes results and sets
+    // current_round = 4). Status COMPLETED alone is not
+    // announcement: completing Round 3 sets COMPLETED with
+    // current_round = 3, before winners are announced, and
+    // students must not see rankings in that window.
+    const approvedResult = await pool.query(
+      `
+        SELECT id
+        FROM result_requests
+        WHERE hackathon_id = $1
+          AND status = 'APPROVED'
+        LIMIT 1
+      `,
+      [hackathonId]
+    );
+
+    const isPublished =
+      approvedResult.rows.length > 0 ||
+      Number(hackathon.current_round) >= 4;
 
     // --------------------------------------------------------
     // Students can only view after publication.
