@@ -110,6 +110,14 @@ export async function getHackathonResults(req, res) {
           r3.status AS submission_status,
           r3.decision,
           r3.score,
+          COALESCE(
+            (SELECT d.score FROM round1_decisions d WHERE d.hackathon_id=r3.hackathon_id AND d.team_id=r3.team_id LIMIT 1),
+            (SELECT s.ai_score FROM round1_submissions s WHERE s.hackathon_id=r3.hackathon_id AND s.team_id=r3.team_id ORDER BY s.submitted_at DESC NULLS LAST LIMIT 1)
+          ) AS round1_score,
+          COALESCE(
+            (SELECT d.score FROM round2_decisions d WHERE d.hackathon_id=r3.hackathon_id AND d.team_id=r3.team_id LIMIT 1),
+            (SELECT ai.overall_score FROM round2_ai_analysis ai JOIN round2_submissions s ON s.id=ai.round2_submission_id WHERE s.hackathon_id=r3.hackathon_id AND s.team_id=r3.team_id ORDER BY ai.created_at DESC NULLS LAST LIMIT 1)
+          ) AS round2_score,
 
 
           r3.reviewed_by,
@@ -163,8 +171,8 @@ export async function getHackathonResults(req, res) {
           row.decision === "SELECTED"
       )
       .sort((a, b) => {
-        const scoreA = Number(a.score || 0);
-        const scoreB = Number(b.score || 0);
+        const scoreA = Number(a.round1_score || 0) + Number(a.round2_score || 0) + Number(a.score || 0);
+        const scoreB = Number(b.round1_score || 0) + Number(b.round2_score || 0) + Number(b.score || 0);
 
         if (scoreB !== scoreA) {
           return scoreB - scoreA;
@@ -208,7 +216,12 @@ export async function getHackathonResults(req, res) {
             : [],
 
         score:
-          Number(row.score || 0),
+          Number(row.round1_score || 0) + Number(row.round2_score || 0) + Number(row.score || 0),
+        round1_score: row.round1_score === null ? null : Number(row.round1_score),
+        round2_score: row.round2_score === null ? null : Number(row.round2_score),
+        round3_score: row.score === null ? null : Number(row.score),
+        total_score:
+          Number(row.round1_score || 0) + Number(row.round2_score || 0) + Number(row.score || 0),
 
 
         github_url:
