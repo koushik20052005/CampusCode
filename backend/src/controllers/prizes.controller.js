@@ -52,7 +52,7 @@ export async function listPrizes(req, res) {
     const myClaims = (await pool.query("SELECT * FROM prize_claims WHERE hackathon_id=$1 AND user_id=$2", [hackathonId, req.user.id])).rows;
     const byPrize = Object.fromEntries(myClaims.map(c => [c.prize_id, c]));
     res.json({ success: true, hackathon: { id: h.id, title: h.title }, my_team: team, my_rank: rank,
-      prizes: prizes.map(p => ({ ...p, claim_link: (h.isOrganizer || byPrize[p.id]) ? (p.claim_link || "") : "", eligible: eligible(p, team, rank), my_claim: byPrize[p.id] || null })) });
+      prizes: prizes.map(p => ({ ...p, description: (h.isOrganizer || byPrize[p.id]) ? (p.description || "") : "", claim_link: (h.isOrganizer || byPrize[p.id]) ? (p.claim_link || "") : "", eligible: eligible(p, team, rank), my_claim: byPrize[p.id] || null })) });
   } catch (e) { console.error(e); res.status(500).json({ success: false, message: "Unable to load prizes" }); }
 }
 
@@ -108,7 +108,7 @@ export async function claimPrize(req, res) {
        ON CONFLICT (prize_id,user_id) DO UPDATE SET claimant_name=EXCLUDED.claimant_name,whatsapp=EXCLUDED.whatsapp,upi_id=EXCLUDED.upi_id,delivery_address=EXCLUDED.delivery_address,updated_at=NOW()
        RETURNING *`,
       [prize.id, prize.hackathon_id, team?.id || null, req.user.id, b.claimant_name.trim(), b.whatsapp.trim(), b.upi_id || "", b.delivery_address || ""]);
-    res.status(201).json({ success: true, claim: r.rows[0], claim_link: prize.claim_link || "" });
+    res.status(201).json({ success: true, claim: r.rows[0], claim_link: prize.claim_link || "", description: prize.description || "" });
   } catch (e) { console.error(e); res.status(500).json({ success: false, message: "Unable to claim prize" }); }
 }
 
