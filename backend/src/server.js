@@ -51,6 +51,7 @@ import notificationRoutes from "./routes/notification.routes.js";
 
 import resultsRoutes from "./routes/results.routes.js";
 import prizesRoutes from "./routes/prizes.routes.js";
+import feedbackRoutes from "./routes/feedback.routes.js";
 import leaderboardRoutes from "./routes/leaderboard.routes.js";
 import resultRequestRoutes from "./routes/resultRequest.routes.js";
 import adminResultRequestRoutes from "./routes/adminResultRequest.routes.js";
@@ -403,6 +404,11 @@ app.use(
 app.use(
   "/api/prizes",
   prizesRoutes
+);
+
+app.use(
+  "/api/feedback",
+  feedbackRoutes
 );
 
 /* =========================================================

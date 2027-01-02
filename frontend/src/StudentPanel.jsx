@@ -10,6 +10,7 @@ import {
 import { QRCodeSVG } from "qrcode.react";
 import "./StudentPanel.css";
 import { StudentPrizes } from "./components/Prizes";
+import { StudentFeedback } from "./components/Feedback";
 import CampusCodeLoader from "./components/ui/CampusCodeLoader";
 import CampusCodeRefresh from "./components/ui/CampusCodeRefresh";
 import StudentNavigation, { useStudentNavigation } from "./components/StudentNavigation";
@@ -6021,6 +6022,7 @@ function EventHub({ event, tab, setTab, onBack, onGoToHackMate }) {
         ["leaderboard", "Leaderboard"],
         ["certificates", "Certificates"],
         ["prizes", "Prizes"],
+        ["feedback", "Feedback"],
         ["announcements", "Announcements"],
       ];
 
@@ -6077,6 +6079,7 @@ function EventHub({ event, tab, setTab, onBack, onGoToHackMate }) {
           )}
           {tab === "certificates" && <CertificatesPage hackathonId={id} />}
           {tab === "prizes" && <StudentPrizes hackathonId={id} />}
+          {tab === "feedback" && <StudentFeedback hackathonId={id} />}
           {tab === "announcements" && <OfficialCommunicationPage />}
         </div>
       )}

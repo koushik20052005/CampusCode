@@ -24,6 +24,7 @@ import {
   Send,
   Settings2,
   Sparkles,
+  Star,
   Trophy,
   UserCircle,
   Users,
@@ -33,6 +34,7 @@ import {
 import { QRCodeSVG } from "qrcode.react";
 import "./OrganizerPanel.css";
 import { OrganizerPrizes } from "./components/Prizes";
+import { OrganizerFeedback } from "./components/Feedback";
 import { useLiveNotifications, NotificationToasts } from "./notifications";
 import CampusCodeLoader from "./components/ui/CampusCodeLoader";
 
@@ -150,6 +152,7 @@ const NAV = [
   ["leaderboard", "Leaderboard", Trophy],
   ["certificates", "Certificates", Award],
   ["prizes", "Prizes", Trophy],
+  ["feedback", "Feedback", Star],
   ["result-request", "Result Approval", AlertCircle],
   ["notifications", "Notifications", Bell],
   ["profile", "Profile", UserCircle],
@@ -478,6 +481,10 @@ function OrganizerPanel({
                 <OrganizerPrizes hackathonId={selectedId} />
               )}
 
+              {section === "feedback" && (
+                <OrganizerFeedback hackathonId={selectedId} />
+              )}
+
               {section === "result-request" && (
                 <ResultRequest
                   hackathons={hackathons}
@@ -642,6 +649,7 @@ function OrganizerHero({ section, user, onCreate }) {
     rulebot: ["RuleBot", "Ask the hackathon rules before making a decision."],
     leaderboard: ["Leaderboard", "Read the backend-generated ranking."],
     prizes: ["Prizes", "Create prizes and manage claims."],
+    feedback: ["Feedback", "Student ratings and suggestions."],
     "result-request": ["Result approval", "Send publication requests to Admin."],
     notifications: ["Notification center", "Keep participants and teams informed."],
     profile: ["Organizer profile", "Keep your CampusCode identity current."],
