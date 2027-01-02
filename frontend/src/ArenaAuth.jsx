@@ -619,7 +619,7 @@ export default function ArenaAuth({ initialMode = 'login' }) {
         {captchaSvg ? (
           <span className="captcha-img" dangerouslySetInnerHTML={{ __html: captchaSvg }} />
         ) : (
-          <span className="captcha-img">Loading code… tap ↻ if stuck</span>
+          <span className="captcha-img captcha-loading" role="status" aria-label="Loading captcha"><span className="captcha-spinner" aria-hidden="true" /></span>
         )}
         <button
           type="button"
@@ -949,7 +949,7 @@ export default function ArenaAuth({ initialMode = 'login' }) {
                       {captchaSvg ? (
                         <span className="captcha-img" dangerouslySetInnerHTML={{ __html: captchaSvg }} />
                       ) : (
-                        <span className="captcha-img">Loading code… tap ↻ if stuck</span>
+                        <span className="captcha-img captcha-loading" role="status" aria-label="Loading captcha"><span className="captcha-spinner" aria-hidden="true" /></span>
                       )}
                       <button
                         type="button"

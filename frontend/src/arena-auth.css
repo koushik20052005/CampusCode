@@ -254,6 +254,13 @@
 .arena-auth .captcha-img { flex: 1; display: flex; align-items: center; justify-content: center; height: 4rem; min-height: 4rem; border: 1px solid var(--field-line); border-radius: 12px; background: #f4f4f0; overflow: hidden; }
 .arena-auth .captcha-img svg { display: block; width: auto; height: 100%; max-width: 100%; }
 .arena-auth .captcha-refresh { flex: 0 0 auto; width: auto; min-height: 3rem; padding: .5rem .9rem; font-size: .72rem; }
+/* Captcha loading: shimmer sweep + spinner, no text. */
+.arena-auth .captcha-loading { position: relative; }
+.arena-auth .captcha-loading::before { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.85) 50%, transparent 80%); transform: translateX(-100%); animation: captcha-shimmer 1.4s ease-in-out infinite; }
+.arena-auth .captcha-spinner { position: relative; width: 1.6rem; height: 1.6rem; border-radius: 50%; border: 3px solid rgba(0,0,0,.12); border-top-color: #84cc16; animation: captcha-spin .8s linear infinite; }
+@keyframes captcha-shimmer { to { transform: translateX(100%); } }
+@keyframes captcha-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .arena-auth .captcha-loading::before, .arena-auth .captcha-spinner { animation: none; } }
 
 /* Disabled buttons (while a request is in flight). */
 .arena-auth .btn:disabled { opacity: .55; cursor: default; }
