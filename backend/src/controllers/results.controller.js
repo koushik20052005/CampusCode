@@ -79,9 +79,7 @@ export async function getHackathonResults(req, res) {
       [hackathonId]
     );
 
-    const isPublished =
-      approvedResult.rows.length > 0 ||
-      Number(hackathon.current_round) >= 4;
+    const isPublished = approvedResult.rows.length > 0;
 
     // --------------------------------------------------------
     // Students can only view after publication.

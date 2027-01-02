@@ -132,9 +132,7 @@ export async function getFinalLeaderboard(req, res) {
         [hackathonId]
       );
 
-      const resultsAnnounced =
-        approvedResult.rows.length > 0 ||
-        Number(hackathon.current_round) >= 4;
+      const resultsAnnounced = approvedResult.rows.length > 0;
 
       if (!resultsAnnounced) {
         return res.status(403).json({
