@@ -751,7 +751,7 @@ function Loading() {
 const MAIL_AUDIENCES = [
   ["all", "All Students"], ["leaders", "Team Leaders"], ["members", "Members"],
   ["r1_submitted", "R1 Submitted"], ["not_submitted", "Not Submitted"],
-  ["selected", "Selected R2"], ["adaption_pending", "Adaption Pending"], ["custom", "Custom"],
+  ["selected", "Selected R2"], ["r3_leaders", "R3 Leaders"], ["adaption_pending", "Adaption Pending"], ["custom", "Custom"],
 ];
 
 function MailDashboard({ hackathon, hackathons, selectedId, setSelectedId }) {

@@ -10,7 +10,7 @@ import { isZeptoConfigured, sendZeptoMail } from "../services/zeptoMail.service.
 | GET  /api/hackathons/:id/mail-dashboard  audience counts + history
 | POST /api/hackathons/:id/mail-participants
 |   { subject, bodyTemplate, audience: all|leaders|members|
-|     r1_submitted|not_submitted|selected|adaption_pending,
+|     r1_submitted|not_submitted|selected|r3_leaders|adaption_pending,
 |     dryRun, maxCount, offset }
 |   Placeholders: {{name}} {{team}} {{ccId}} {{event}} {{hackathon}} {{deadline}}
 | POST /api/hackathons/:id/mail-credentials
@@ -73,7 +73,7 @@ async function loadOwnedHackathon(req, res) {
   return hackathon;
 }
 
-const AUDIENCES = ["all","leaders","members","r1_submitted","not_submitted","selected","adaption_pending","custom"];
+const AUDIENCES = ["all","leaders","members","r1_submitted","not_submitted","selected","r3_leaders","adaption_pending","custom"];
 
 async function loadPeople(hackathonId) {
   const { rows } = await pool.query(
@@ -82,6 +82,7 @@ async function loadPeople(hackathonId) {
             CASE WHEN tm.role = 'LEADER' OR t.leader_id = u.id THEN 'LEADER' ELSE 'MEMBER' END AS role,
             EXISTS (SELECT 1 FROM round1_submissions r1 WHERE r1.hackathon_id = hp.hackathon_id AND r1.team_id = t.id AND r1.status <> 'DRAFT') AS submitted,
             EXISTS (SELECT 1 FROM round1_decisions d WHERE d.hackathon_id = hp.hackathon_id AND d.team_id = t.id AND d.decision = 'SELECTED') AS selected,
+            EXISTS (SELECT 1 FROM round3_submissions r3 WHERE r3.hackathon_id = hp.hackathon_id AND r3.team_id = t.id) AS r3_submitted,
             EXISTS (SELECT 1 FROM adaption_registrations ar WHERE ar.hackathon_id = hp.hackathon_id AND ar.user_id = u.id AND ar.registered = TRUE) AS adaption_done
        FROM hackathon_participants hp
        JOIN users u ON u.id = hp.user_id
@@ -99,6 +100,7 @@ async function loadPeople(hackathonId) {
     if (!prev) { byEmail.set(r.email, r); continue; }
     prev.submitted = prev.submitted || r.submitted;
     prev.selected = prev.selected || r.selected;
+    prev.r3_submitted = prev.r3_submitted || r.r3_submitted;
     prev.adaption_done = prev.adaption_done || r.adaption_done;
     if (prev.role !== 'LEADER' && r.role === 'LEADER') { prev.role = 'LEADER'; prev.team = r.team; }
   }
@@ -137,6 +139,7 @@ function filterAudience(people, audience) {
     case "r1_submitted": return people.filter((p) => p.submitted);
     case "not_submitted": return people.filter((p) => !p.submitted);
     case "selected": return people.filter((p) => p.selected);
+    case "r3_leaders": return people.filter((p) => p.role === "LEADER" && p.r3_submitted);
     case "adaption_pending": return people.filter((p) => !p.adaption_done);
     default: return people;
   }
