@@ -8,19 +8,42 @@ async function hackathonAccess(req, hackathonId) {
   return h;
 }
 
-// Rank by total R1+R2+R3 (same basis as Results page)
+// Rank by total R1+R2+R3 — must mirror results.controller.js exactly:
+// only SELECTED Round 3 teams are ranked; R1/R2 prefer the organizer
+// decision score (round1_decisions/round2_decisions keyed by
+// hackathon_id+team_id) and fall back to AI scores. The previous query
+// joined decisions on a non-existent submission_id column and read a
+// non-existent round2_submissions.ai_score, so it always threw, the
+// catch returned no rows, rank was null and every prize showed
+// "Not eligible" — even for the Rank 1 team.
 async function teamRank(hackathonId, teamId) {
   if (!teamId) return null;
-  const r = await pool.query(`
-    WITH totals AS (
-      SELECT t.id AS team_id,
-        COALESCE((SELECT COALESCE(d.score, s.ai_score, 0) FROM round1_submissions s LEFT JOIN round1_decisions d ON d.submission_id=s.id WHERE s.hackathon_id=$1 AND s.team_id=t.id ORDER BY s.created_at DESC LIMIT 1),0)
-        + COALESCE((SELECT COALESCE(d.score, s.ai_score, 0) FROM round2_submissions s LEFT JOIN round2_decisions d ON d.submission_id=s.id WHERE s.hackathon_id=$1 AND s.team_id=t.id ORDER BY s.created_at DESC LIMIT 1),0)
-        + COALESCE((SELECT COALESCE(score,0) FROM round3_submissions WHERE hackathon_id=$1 AND team_id=t.id LIMIT 1),0) AS total
-      FROM teams t WHERE t.hackathon_id=$1
-    ), ranked AS (SELECT team_id, RANK() OVER (ORDER BY total DESC) AS rnk FROM totals)
-    SELECT rnk FROM ranked WHERE team_id=$2`, [hackathonId, teamId]).catch(() => ({ rows: [] }));
-  return r.rows[0] ? Number(r.rows[0].rnk) : null;
+  try {
+    const r = await pool.query(`
+      WITH totals AS (
+        SELECT r3.team_id,
+          COALESCE(
+            (SELECT d.score FROM round1_decisions d WHERE d.hackathon_id=r3.hackathon_id AND d.team_id=r3.team_id LIMIT 1),
+            (SELECT s.ai_score FROM round1_submissions s WHERE s.hackathon_id=r3.hackathon_id AND s.team_id=r3.team_id ORDER BY s.submitted_at DESC NULLS LAST LIMIT 1),
+            0)
+          + COALESCE(
+            (SELECT d.score FROM round2_decisions d WHERE d.hackathon_id=r3.hackathon_id AND d.team_id=r3.team_id LIMIT 1),
+            (SELECT ai.overall_score FROM round2_ai_analysis ai JOIN round2_submissions s ON s.id=ai.round2_submission_id WHERE s.hackathon_id=r3.hackathon_id AND s.team_id=r3.team_id ORDER BY ai.created_at DESC NULLS LAST LIMIT 1),
+            0)
+          + COALESCE(r3.score, 0) AS total,
+          t.name AS team_name
+        FROM round3_submissions r3
+        JOIN teams t ON t.id = r3.team_id
+        WHERE r3.hackathon_id=$1 AND r3.decision='SELECTED'
+      ), ranked AS (
+        SELECT team_id, ROW_NUMBER() OVER (ORDER BY total DESC, team_name ASC) AS rnk FROM totals
+      )
+      SELECT rnk FROM ranked WHERE team_id=$2`, [hackathonId, teamId]);
+    return r.rows[0] ? Number(r.rows[0].rnk) : null;
+  } catch (e) {
+    console.error("teamRank failed", e);
+    return null;
+  }
 }
 
 async function studentTeam(hackathonId, userId) {
