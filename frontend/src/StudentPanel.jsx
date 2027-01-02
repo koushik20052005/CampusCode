@@ -5033,8 +5033,6 @@ function StudentResultsPage() {
                 </div>
 
                 <div className="student-result-score">
-                  <span>R1 / R2 / R3</span>
-                  <strong>{value(result.round1_score, "—")} / {value(result.round2_score, "—")} / {value(result.round3_score, "—")}</strong>
                   <span>TOTAL</span>
                   <strong>{value(result.total_score, score)}</strong>
                 </div>
