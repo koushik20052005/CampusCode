@@ -81,6 +81,10 @@ export function OrganizerPrizes({ hackathonId }) {
   const [claims, setClaims] = useState([]);
   const [err, setErr] = useState("");
   const [form, setForm] = useState({ title: "", prize_value: "", description: "", claim_link: "", eligibility_type: "rank", rank_from: 1, rank_to: 1, quantity: 1 });
+  const [editingLink, setEditingLink] = useState(null); // { id, value }
+  const [deleting, setDeleting] = useState(null); // prize object pending inline confirm
+  const [busy, setBusy] = useState(false);
+  const [actionErr, setActionErr] = useState("");
   const load = async () => {
     try {
       setData(await api(`/prizes/hackathon/${hackathonId}`));
@@ -96,15 +100,25 @@ export function OrganizerPrizes({ hackathonId }) {
     catch (e) { alert(e.message); }
   };
   const setStatus = async (id, status) => { await api(`/prizes/claims/${id}`, { method: "PATCH", body: JSON.stringify({ status }) }); load(); };
-  const del = async (id) => { if (confirm("Delete this prize?")) { await api(`/prizes/${id}`, { method: "DELETE" }); load(); } };
-  const editLink = async (p) => { const link = prompt("Claim link (shown after student claims)", p.claim_link || ""); if (link === null) return; await api(`/prizes/${p.id}`, { method: "PATCH", body: JSON.stringify({ claim_link: link }) }); load(); };
+  const del = async () => {
+    if (!deleting) return;
+    setBusy(true); setActionErr("");
+    try { await api(`/prizes/${deleting.id}`, { method: "DELETE" }); setDeleting(null); await load(); }
+    catch (e) { setActionErr(e.message); } finally { setBusy(false); }
+  };
+  const saveLink = async () => {
+    if (!editingLink) return;
+    setBusy(true); setActionErr("");
+    try { await api(`/prizes/${editingLink.id}`, { method: "PATCH", body: JSON.stringify({ claim_link: editingLink.value.trim() }) }); setEditingLink(null); await load(); }
+    catch (e) { setActionErr(e.message); } finally { setBusy(false); }
+  };
   return (
     <div style={S.wrap}>
       <div style={S.hero}><div style={S.lime}>ORGANIZER</div><h2 style={{ margin: "6px 0" }}>Prizes — {data.hackathon?.title}</h2><p style={{ opacity: .85 }}>Create prizes, students claim, you approve &amp; deliver.</p></div>
       <div style={{ ...S.card, marginBottom: 18 }}>
         <h3>Add Prize</h3>
         <input style={S.input} placeholder="Title e.g. 1st Prize" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
-        <input style={S.input} placeholder="Value e.g. ₹5,000 + Goodies + .xyz" value={form.prize_value} onChange={e => setForm({ ...form, prize_value: e.target.value })} />
+        <input style={S.input} placeholder="Value e.g. ₹5,000 + .xyz" value={form.prize_value} onChange={e => setForm({ ...form, prize_value: e.target.value })} />
         <input style={S.input} placeholder="Description" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
         <input style={S.input} placeholder="Claim link (shown to student after claim) e.g. n8n / .xyz link" value={form.claim_link} onChange={e => setForm({ ...form, claim_link: e.target.value })} />
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
@@ -124,11 +138,34 @@ export function OrganizerPrizes({ hackathonId }) {
             <h3 style={{ margin: "12px 0 6px" }}>{p.title}</h3>
             <div style={{ fontWeight: 900 }}>{p.prize_value}</div>
             <p style={{ color: "#4b5563" }}>{p.description}</p>
-            <p><b>{p.claimed_count}</b> claimed</p>{p.claim_link && <p style={{ wordBreak: "break-all" }}><a href={p.claim_link} target="_blank" rel="noreferrer">{p.claim_link}</a></p>}<button style={{ ...S.btn, marginBottom: 8 }} onClick={() => editLink(p)}>{p.claim_link ? "Edit Claim Link" : "Add Claim Link"}</button>
-            <button style={S.grey} onClick={() => del(p.id)}>Delete</button>
+            <p><b>{p.claimed_count}</b> claimed</p>{p.claim_link && <p style={{ wordBreak: "break-all" }}><a href={p.claim_link} target="_blank" rel="noreferrer">{p.claim_link}</a></p>}
+            {editingLink?.id === p.id ? (
+              <div style={{ marginBottom: 8 }}>
+                <label style={{ display: "block", fontWeight: 700, marginBottom: 6 }}>Claim link (shown after student claims)</label>
+                <input autoFocus style={S.input} placeholder="Paste claim link e.g. n8n / .xyz link" value={editingLink.value} onChange={e => setEditingLink({ ...editingLink, value: e.target.value })} onKeyDown={e => { if (e.key === "Enter") saveLink(); if (e.key === "Escape") setEditingLink(null); }} />
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button style={{ ...S.btn, width: "auto", flex: 1 }} disabled={busy} onClick={saveLink}>{busy ? "Saving…" : "Save"}</button>
+                  <button style={{ ...S.grey, width: "auto", flex: 1 }} disabled={busy} onClick={() => setEditingLink(null)}>Cancel</button>
+                </div>
+              </div>
+            ) : (
+              <button style={{ ...S.btn, marginBottom: 8 }} onClick={() => { setActionErr(""); setEditingLink({ id: p.id, value: p.claim_link || "" }); }}>{p.claim_link ? "Edit Claim Link" : "Add Claim Link"}</button>
+            )}
+            <button style={S.grey} onClick={() => { setActionErr(""); setDeleting(p); }}>Delete</button>
           </div>
         ))}
       </div>
+      {actionErr && <p style={{ color: "#b91c1c", fontWeight: 700 }}>{actionErr}</p>}
+      {deleting && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.55)", display: "grid", placeItems: "center", zIndex: 9999, padding: 16 }}>
+          <div style={{ ...S.card, width: "100%", maxWidth: 440 }}>
+            <h3 style={{ marginTop: 0 }}>Delete this prize?</h3>
+            <p style={{ color: "#4b5563" }}><b>{deleting.title}</b>{deleting.prize_value ? <> — {deleting.prize_value}</> : null}. Students will no longer see or claim it.</p>
+            <button style={{ ...S.btn, background: "#dc2626", color: "#fff" }} disabled={busy} onClick={del}>{busy ? "Deleting…" : "Yes, Delete Prize"}</button>
+            <button style={{ ...S.grey, marginTop: 8 }} disabled={busy} onClick={() => setDeleting(null)}>Cancel</button>
+          </div>
+        </div>
+      )}
       <h3 style={{ marginTop: 28 }}>Claims ({claims.length})</h3>
       {claims.map(c => (
         <div key={c.id} style={{ ...S.card, marginBottom: 12 }}>
