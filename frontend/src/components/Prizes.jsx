@@ -53,7 +53,7 @@ export function StudentPrizes({ hackathonId }) {
             {p.prize_value && <div style={{ fontSize: 22, fontWeight: 900 }}>{p.prize_value}</div>}
             <p style={{ color: "#4b5563" }}>{p.description}</p>
             {p.my_claim
-              ? <button style={S.grey} disabled>✓ {p.my_claim.status === "DELIVERED" ? "Delivered" : p.my_claim.status === "APPROVED" ? "Approved" : "Claimed"}</button>
+              ? <><button style={S.grey} disabled>✓ {p.my_claim.status === "DELIVERED" ? "Delivered" : p.my_claim.status === "APPROVED" ? "Approved" : "Claimed"}</button>{p.claim_link && <a href={p.claim_link} target="_blank" rel="noreferrer" style={{ ...S.btn, display: "block", textAlign: "center", textDecoration: "none", marginTop: 10, boxSizing: "border-box" }}>Open Claim Link ↗</a>}</>
               : p.eligible
                 ? <button style={S.btn} onClick={() => setClaiming(p)}>Claim Prize</button>
                 : <button style={S.grey} disabled>Not eligible</button>}
@@ -80,7 +80,7 @@ export function OrganizerPrizes({ hackathonId }) {
   const [data, setData] = useState(null);
   const [claims, setClaims] = useState([]);
   const [err, setErr] = useState("");
-  const [form, setForm] = useState({ title: "", prize_value: "", description: "", eligibility_type: "rank", rank_from: 1, rank_to: 1, quantity: 1 });
+  const [form, setForm] = useState({ title: "", prize_value: "", description: "", claim_link: "", eligibility_type: "rank", rank_from: 1, rank_to: 1, quantity: 1 });
   const load = async () => {
     try {
       setData(await api(`/prizes/hackathon/${hackathonId}`));
@@ -92,11 +92,12 @@ export function OrganizerPrizes({ hackathonId }) {
   if (err) return <div style={S.wrap}><p>{err}</p></div>;
   if (!data) return <div style={S.wrap}>Loading prizes…</div>;
   const add = async () => {
-    try { await api(`/prizes/hackathon/${hackathonId}`, { method: "POST", body: JSON.stringify(form) }); setForm({ ...form, title: "", prize_value: "", description: "" }); load(); }
+    try { await api(`/prizes/hackathon/${hackathonId}`, { method: "POST", body: JSON.stringify(form) }); setForm({ ...form, title: "", prize_value: "", description: "", claim_link: "" }); load(); }
     catch (e) { alert(e.message); }
   };
   const setStatus = async (id, status) => { await api(`/prizes/claims/${id}`, { method: "PATCH", body: JSON.stringify({ status }) }); load(); };
   const del = async (id) => { if (confirm("Delete this prize?")) { await api(`/prizes/${id}`, { method: "DELETE" }); load(); } };
+  const editLink = async (p) => { const link = prompt("Claim link (shown after student claims)", p.claim_link || ""); if (link === null) return; await api(`/prizes/${p.id}`, { method: "PATCH", body: JSON.stringify({ claim_link: link }) }); load(); };
   return (
     <div style={S.wrap}>
       <div style={S.hero}><div style={S.lime}>ORGANIZER</div><h2 style={{ margin: "6px 0" }}>Prizes — {data.hackathon?.title}</h2><p style={{ opacity: .85 }}>Create prizes, students claim, you approve &amp; deliver.</p></div>
@@ -105,6 +106,7 @@ export function OrganizerPrizes({ hackathonId }) {
         <input style={S.input} placeholder="Title e.g. 1st Prize" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
         <input style={S.input} placeholder="Value e.g. ₹5,000 + Goodies + .xyz" value={form.prize_value} onChange={e => setForm({ ...form, prize_value: e.target.value })} />
         <input style={S.input} placeholder="Description" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
+        <input style={S.input} placeholder="Claim link (shown to student after claim) e.g. n8n / .xyz link" value={form.claim_link} onChange={e => setForm({ ...form, claim_link: e.target.value })} />
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <select style={{ ...S.input, width: 180 }} value={form.eligibility_type} onChange={e => setForm({ ...form, eligibility_type: e.target.value })}>
             <option value="rank">By Rank</option><option value="all">All Participants</option>
@@ -122,7 +124,7 @@ export function OrganizerPrizes({ hackathonId }) {
             <h3 style={{ margin: "12px 0 6px" }}>{p.title}</h3>
             <div style={{ fontWeight: 900 }}>{p.prize_value}</div>
             <p style={{ color: "#4b5563" }}>{p.description}</p>
-            <p><b>{p.claimed_count}</b> claimed</p>
+            <p><b>{p.claimed_count}</b> claimed</p>{p.claim_link && <p style={{ wordBreak: "break-all" }}><a href={p.claim_link} target="_blank" rel="noreferrer">{p.claim_link}</a></p>}<button style={{ ...S.btn, marginBottom: 8 }} onClick={() => editLink(p)}>{p.claim_link ? "Edit Claim Link" : "Add Claim Link"}</button>
             <button style={S.grey} onClick={() => del(p.id)}>Delete</button>
           </div>
         ))}

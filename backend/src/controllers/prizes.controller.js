@@ -52,7 +52,7 @@ export async function listPrizes(req, res) {
     const myClaims = (await pool.query("SELECT * FROM prize_claims WHERE hackathon_id=$1 AND user_id=$2", [hackathonId, req.user.id])).rows;
     const byPrize = Object.fromEntries(myClaims.map(c => [c.prize_id, c]));
     res.json({ success: true, hackathon: { id: h.id, title: h.title }, my_team: team, my_rank: rank,
-      prizes: prizes.map(p => ({ ...p, eligible: eligible(p, team, rank), my_claim: byPrize[p.id] || null })) });
+      prizes: prizes.map(p => ({ ...p, claim_link: (h.isOrganizer || byPrize[p.id]) ? (p.claim_link || "") : "", eligible: eligible(p, team, rank), my_claim: byPrize[p.id] || null })) });
   } catch (e) { console.error(e); res.status(500).json({ success: false, message: "Unable to load prizes" }); }
 }
 
@@ -65,9 +65,9 @@ export async function createPrize(req, res) {
     const b = req.body || {};
     if (!b.title?.trim()) return res.status(400).json({ success: false, message: "Prize title required" });
     const r = await pool.query(
-      `INSERT INTO prizes (hackathon_id,title,description,prize_value,eligibility_type,rank_from,rank_to,team_id,quantity,created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
-      [hackathonId, b.title.trim(), b.description || "", b.prize_value || "", b.eligibility_type || "rank",
+      `INSERT INTO prizes (hackathon_id,title,description,prize_value,claim_link,eligibility_type,rank_from,rank_to,team_id,quantity,created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+      [hackathonId, b.title.trim(), b.description || "", b.prize_value || "", b.claim_link || "", b.eligibility_type || "rank",
        b.rank_from || null, b.rank_to || b.rank_from || null, b.team_id || null, b.quantity || 1, req.user.id]);
     res.status(201).json({ success: true, prize: r.rows[0] });
   } catch (e) { console.error(e); res.status(500).json({ success: false, message: "Unable to create prize" }); }
@@ -82,8 +82,8 @@ export async function updatePrize(req, res) {
     if (req.method === "DELETE") { await pool.query("DELETE FROM prizes WHERE id=$1", [cur.id]); return res.json({ success: true }); }
     const b = { ...cur, ...req.body };
     const r = await pool.query(
-      `UPDATE prizes SET title=$2,description=$3,prize_value=$4,eligibility_type=$5,rank_from=$6,rank_to=$7,team_id=$8,quantity=$9,is_active=$10,updated_at=NOW() WHERE id=$1 RETURNING *`,
-      [cur.id, b.title, b.description || "", b.prize_value || "", b.eligibility_type, b.rank_from || null, b.rank_to || null, b.team_id || null, b.quantity || 1, b.is_active !== false]);
+      `UPDATE prizes SET title=$2,description=$3,prize_value=$4,claim_link=$5,eligibility_type=$6,rank_from=$7,rank_to=$8,team_id=$9,quantity=$10,is_active=$11,updated_at=NOW() WHERE id=$1 RETURNING *`,
+      [cur.id, b.title, b.description || "", b.prize_value || "", b.claim_link || "", b.eligibility_type, b.rank_from || null, b.rank_to || null, b.team_id || null, b.quantity || 1, b.is_active !== false]);
     res.json({ success: true, prize: r.rows[0] });
   } catch (e) { console.error(e); res.status(500).json({ success: false, message: "Unable to update prize" }); }
 }
@@ -108,7 +108,7 @@ export async function claimPrize(req, res) {
        ON CONFLICT (prize_id,user_id) DO UPDATE SET claimant_name=EXCLUDED.claimant_name,whatsapp=EXCLUDED.whatsapp,upi_id=EXCLUDED.upi_id,delivery_address=EXCLUDED.delivery_address,updated_at=NOW()
        RETURNING *`,
       [prize.id, prize.hackathon_id, team?.id || null, req.user.id, b.claimant_name.trim(), b.whatsapp.trim(), b.upi_id || "", b.delivery_address || ""]);
-    res.status(201).json({ success: true, claim: r.rows[0] });
+    res.status(201).json({ success: true, claim: r.rows[0], claim_link: prize.claim_link || "" });
   } catch (e) { console.error(e); res.status(500).json({ success: false, message: "Unable to claim prize" }); }
 }
 
