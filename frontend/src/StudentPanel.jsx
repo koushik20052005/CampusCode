@@ -1006,9 +1006,21 @@ function EventSponsors({ hackathonId, prizePool, prizeDetails }) {
             {poolText && <strong className="event-prize-pool">{poolText}</strong>}
             {poolText && <span className="event-prize-pool-label">PRIZE POOL</span>}
             {detailLines.length > 0 && (
-              <ul>
-                {detailLines.map((line, i) => <li key={i}>{line}</li>)}
-              </ul>
+              <div className="event-prize-boxes">
+                {detailLines.map((line, i) => {
+                  const parts = line.split(/\s*[—–:-]\s*/).filter(Boolean);
+                  const place = parts.length > 1 ? parts[0] : `Prize ${i + 1}`;
+                  const amount = parts.length > 1 ? parts.slice(1).join(" — ") : line;
+                  const medal = ["🥇", "🥈", "🥉"][i] || "🏆";
+                  return (
+                    <div key={i} className={`event-prize-box place-${i + 1}`}>
+                      <span className="event-prize-medal">{medal}</span>
+                      <small>{place} Prize</small>
+                      <strong>{amount}</strong>
+                    </div>
+                  );
+                })}
+              </div>
             )}
           </div>
         )}

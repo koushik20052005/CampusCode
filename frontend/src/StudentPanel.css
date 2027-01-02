@@ -6183,3 +6183,13 @@ body.quiz-taking .student-mobile-topbar {
 .hackmate-candidate-actions{grid-column:1/-1 !important;justify-content:flex-start !important}
 @media(max-width:1100px){.hackmate-candidate-card{grid-template-columns:minmax(0,1fr) auto !important}.hackmate-candidate-details{grid-column:1/-1 !important}}
 @media(max-width:650px){.hackmate-candidate-card{grid-template-columns:1fr !important}}
+
+/* Prize boxes like Unstop 2 Jan 2027 */
+.event-prize-boxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:18px;width:100%}
+.event-prize-box{border:1px solid #e3e3d8;border-radius:14px;background:#fff;padding:22px 18px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.05)}
+.event-prize-box.place-1{border-color:#f2c94c;background:linear-gradient(180deg,#fffaf0,#fff)}
+.event-prize-box.place-2{border-color:#cfd4da;background:linear-gradient(180deg,#f7f8f9,#fff)}
+.event-prize-box.place-3{border-color:#e0b08a;background:linear-gradient(180deg,#fdf3ec,#fff)}
+.event-prize-medal{font-size:30px;display:block;margin-bottom:8px}
+.event-prize-box small{display:block;font:700 11px 'DM Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:#777;margin-bottom:6px}
+.event-prize-box strong{font-size:26px;font-weight:900;color:#111;letter-spacing:-.02em}
