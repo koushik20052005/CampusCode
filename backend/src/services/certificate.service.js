@@ -23,6 +23,7 @@ import PDFDocument from "pdfkit";
 import QRCode from "qrcode";
 
 import { OV_PARTICIPATION_BG_JPEG_BASE64 } from "../assets/ovParticipationBg.js";
+import { OV_WINNER_BG_JPEG_BASE64 } from "../assets/ovWinnerBg.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ASSETS = path.join(__dirname, "..", "assets");
@@ -41,7 +42,7 @@ const FONTS = {
   Serif: path.join(ASSETS, "fonts", "DejaVuSerif.ttf"),
 };
 
-export const CERT_THEMES = ["sidebar", "constellation", "blueprint", "light-clean", "minimal", "classic-ivory", "midnight-gold", "royal-purple", "ocean-blue", "emerald-classic", "rose-blush", "sunset-glow", "mono-grid", "forest-line", "crimson-award", "skyline-blue", "charcoal-lime", "teal-ribbon", "mint-rebuild", "firstcommit-partitipation", "ov-participation"];
+export const CERT_THEMES = ["sidebar", "constellation", "blueprint", "light-clean", "minimal", "classic-ivory", "midnight-gold", "royal-purple", "ocean-blue", "emerald-classic", "rose-blush", "sunset-glow", "mono-grid", "forest-line", "crimson-award", "skyline-blue", "charcoal-lime", "teal-ribbon", "mint-rebuild", "firstcommit-partitipation", "ov-participation", "ov-winner"];
 
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
@@ -397,6 +398,7 @@ const THEME_DRAWERS = {
   "mint-rebuild": drawMintRebuild,
   "firstcommit-partitipation": drawFirstcommitParticipation,
   "ov-participation": drawOvParticipation,
+  "ov-winner": drawOvWinner,
 };
 
 /* ---------------- LIGHT CLEAN (quiz participation pick, 2026-10-30)
@@ -742,6 +744,35 @@ function drawOvParticipation(doc, W, H, d, qr) {
 }
 
 
+/* ---------------- OV WINNER (OpenVerse '26 winner v4, 2027-01-02)
+   Exact approved v4 design as background: lime contour ribbons,
+   plain CampusCode logo, old participation stamp + Team CampusCode
+   bottom-left, QR bottom-right. Holder/team/place/event/QR on top. */
+const OV_WINNER_BG = Buffer.from(OV_WINNER_BG_JPEG_BASE64, "base64");
+function drawOvWinner(doc, W, H, d, qr) {
+  doc.image(OV_WINNER_BG, 0, 0, { width: W, height: H });
+  const sx = W / 2000, sy = H / 1414;
+  const holder = d.holderName || "";
+  let nameSize = 54;
+  doc.font("Serif");
+  while (nameSize > 20 && doc.fontSize(nameSize).widthOfString(holder) > 1050 * sx) nameSize -= 1;
+  doc.fontSize(nameSize).fillColor("#111111");
+  doc.text(holder, 0, 610 * sy, { width: W, align: "center" });
+  const placeWord = d.place === 1 ? "First" : d.place === 2 ? "Second" : d.place === 3 ? "Third" : "";
+  let y = 790 * sy;
+  if (d.teamName) {
+    doc.font("InterBold").fontSize(15).fillColor("#333333");
+    doc.text(`Team: ${d.teamName}`, 0, y, { width: W, align: "center" }); y += 34 * sy + 8;
+  }
+  doc.font("Inter").fontSize(16).fillColor("#222222");
+  doc.text(placeWord ? `For securing ${placeWord} Place at` : "For winning at", 0, y, { width: W, align: "center" }); y += 40 * sy + 6;
+  doc.font("InterBold").fontSize(20).fillColor("#111111");
+  doc.text(`${d.hackathonTitle} Hackathon`, 0, y, { width: W, align: "center" }); y += 46 * sy + 6;
+  doc.font("Inter").fontSize(13).fillColor("#444444");
+  doc.text(`Organised by CampusCode  \u00b7  ${d.eventDate}`, 0, y, { width: W, align: "center" });
+  doc.image(qr, 1718 * sx, 1162 * sy, { width: 134 * sx, height: 134 * sy });
+}
+
 /* ---------------- MINT REBUILD (ReBuild '26 participation, 2026-11-09)
    Koushik's picked sample: soft pastel diagonal gradient (lavender ->
    mint -> peach), thin white rounded border, big bold CAMPUSCODE ·
@@ -903,7 +934,7 @@ export async function renderCertificatePdf(cert) {
   THEME_DRAWERS[theme](doc, W, H, d, qr);
   /* v6.46: partner strip on top of every theme except blueprint,
      whose bottom black band + centered signature leave no room. */
-  if (cert.partnerLogo && theme !== "blueprint") {
+  if (cert.partnerLogo && theme !== "blueprint" && theme !== "ov-winner") {
     drawPartnerStrip(doc, W, H, theme === "classic-ivory" ? H - 110 : H - 72);
   }
   doc.end();

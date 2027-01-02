@@ -5766,6 +5766,7 @@ const CERT_DESIGNS = [
   { key: "participation", theme: "light-clean", name: "Participation" },
   { key: "firstcommit-participation", theme: "firstcommit-partitipation", name: "FirstCommit Participation" },
   { key: "ov-participation", theme: "ov-participation", name: "ov-participation certificate" },
+  { key: "ov-winner", theme: "ov-winner", name: "Winner (OpenVerse v4)" },
   { key: "winner", theme: "classic-ivory", name: "Winner · 1st Place" },
   { key: "runnerup", theme: "minimal", name: "Runner-up · 2nd Place" },
   { key: "third", theme: "minimal", name: "3rd Place" },
@@ -5779,7 +5780,7 @@ function Certificates({ hackathon, hackathons, selectedId, setSelectedId }) {
   const [students, setStudents] = useState([]);
   const [recipients, setRecipients] = useState([]);
   const [partDesign, setPartDesign] = useState("participation");
-  const [placeDesigns, setPlaceDesigns] = useState({ 1: "winner", 2: "runnerup", 3: "third" });
+  const [placeDesigns, setPlaceDesigns] = useState({ 1: "ov-winner", 2: "ov-winner", 3: "ov-winner" });
   const [partnerLogo, setPartnerLogo] = useState(false);
   const [winnerPicks, setWinnerPicks] = useState({ 1: "", 2: "", 3: "" });
   const [loading, setLoading] = useState(false);
