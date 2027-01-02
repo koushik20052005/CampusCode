@@ -1,0 +1,12 @@
+import express from "express";
+import { requireAuth } from "../middleware/auth.middleware.js";
+import { listPrizes, createPrize, updatePrize, claimPrize, listClaims, updateClaim } from "../controllers/prizes.controller.js";
+const router = express.Router();
+router.get("/hackathon/:hackathonId", requireAuth, listPrizes);
+router.post("/hackathon/:hackathonId", requireAuth, createPrize);
+router.get("/hackathon/:hackathonId/claims", requireAuth, listClaims);
+router.patch("/:prizeId", requireAuth, updatePrize);
+router.delete("/:prizeId", requireAuth, updatePrize);
+router.post("/:prizeId/claim", requireAuth, claimPrize);
+router.patch("/claims/:claimId", requireAuth, updateClaim);
+export default router;

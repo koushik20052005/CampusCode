@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import "./OrganizerPanel.css";
+import { OrganizerPrizes } from "./components/Prizes";
 import { useLiveNotifications, NotificationToasts } from "./notifications";
 import CampusCodeLoader from "./components/ui/CampusCodeLoader";
 
@@ -148,6 +149,7 @@ const NAV = [
   ["rulebot", "RuleBot", Sparkles],
   ["leaderboard", "Leaderboard", Trophy],
   ["certificates", "Certificates", Award],
+  ["prizes", "Prizes", Trophy],
   ["result-request", "Result Approval", AlertCircle],
   ["notifications", "Notifications", Bell],
   ["profile", "Profile", UserCircle],
@@ -472,6 +474,10 @@ function OrganizerPanel({
                 />
               )}
 
+              {section === "prizes" && (
+                <OrganizerPrizes hackathonId={selectedId} />
+              )}
+
               {section === "result-request" && (
                 <ResultRequest
                   hackathons={hackathons}
@@ -635,6 +641,7 @@ function OrganizerHero({ section, user, onCreate }) {
     submissions: ["Submissions", "Review every round from one workspace."],
     rulebot: ["RuleBot", "Ask the hackathon rules before making a decision."],
     leaderboard: ["Leaderboard", "Read the backend-generated ranking."],
+    prizes: ["Prizes", "Create prizes and manage claims."],
     "result-request": ["Result approval", "Send publication requests to Admin."],
     notifications: ["Notification center", "Keep participants and teams informed."],
     profile: ["Organizer profile", "Keep your CampusCode identity current."],

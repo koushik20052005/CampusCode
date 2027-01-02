@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import "./StudentPanel.css";
+import { StudentPrizes } from "./components/Prizes";
 import CampusCodeLoader from "./components/ui/CampusCodeLoader";
 import CampusCodeRefresh from "./components/ui/CampusCodeRefresh";
 import StudentNavigation, { useStudentNavigation } from "./components/StudentNavigation";
@@ -6019,6 +6020,7 @@ function EventHub({ event, tab, setTab, onBack, onGoToHackMate }) {
         ["results", "Results"],
         ["leaderboard", "Leaderboard"],
         ["certificates", "Certificates"],
+        ["prizes", "Prizes"],
         ["announcements", "Announcements"],
       ];
 
@@ -6074,6 +6076,7 @@ function EventHub({ event, tab, setTab, onBack, onGoToHackMate }) {
             isQuiz ? <QuizLeaderboard eventId={id} /> : <StudentLeaderboardPage />
           )}
           {tab === "certificates" && <CertificatesPage hackathonId={id} />}
+          {tab === "prizes" && <StudentPrizes hackathonId={id} />}
           {tab === "announcements" && <OfficialCommunicationPage />}
         </div>
       )}
