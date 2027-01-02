@@ -309,14 +309,14 @@ export async function getFinalLeaderboard(req, res) {
           },
 
           score: Number(row.score),
+          round3_score: Number(row.score),
 
-          decision: row.decision,
+          ...(userRole === "STUDENT" ? {} : { decision: row.decision }),
 
           placement,
 
           submission: {
-            github_url: row.github_url,
-            demo_url: row.demo_url,
+            ...(userRole === "STUDENT" ? {} : { github_url: row.github_url, demo_url: row.demo_url }),
             project_description:
               row.project_description,
             status: row.submission_status,

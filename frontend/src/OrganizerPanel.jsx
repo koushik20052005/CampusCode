@@ -6112,22 +6112,22 @@ function Leaderboard({ hackathons, selectedId, setSelectedId }) {
   useEffect(() => {
     if (!selectedId) return setResults([]);
     setLoading(true);
-    apiFetch(`/results/hackathon/${selectedId}`)
-      .then((d) => setResults(arr(d, "results", "data")))
+    apiFetch(`/leaderboard/hackathons/${selectedId}`)
+      .then((d) => setResults(arr(d, "leaderboard", "results", "data")))
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, [selectedId]);
 
   return (
-    <Panel eyebrow="Results" title="Leaderboard" description="Read the backend-generated result ranking; no client-side scores are created." action={<Picker hackathons={hackathons} selectedId={selectedId} setSelectedId={setSelectedId}/>}>
+    <Panel eyebrow="Round 3" title="Leaderboard (Round 3)" description="Round 3 score only. Combined R1+R2+R3 total is on the Results preview." action={<Picker hackathons={hackathons} selectedId={selectedId} setSelectedId={setSelectedId}/>}>
       {error && <div className="form-error">{error}</div>}
       {loading ? <Loading /> : results.length ? (
         <div className="leaderboard">
           {results.map((r, i) => (
             <div className={`leader-row rank-${i + 1}`} key={r.submission_id || r.team_id || i}>
               <div className="rank">{r.rank ?? i + 1}</div>
-              <div className="rank-team"><b>{r.team_name || r.team?.name || "Team"}</b><span>{r.project_title || r.project?.title || "Project"}</span></div>
-              <strong>{r.score ?? r.overall_score ?? "—"}</strong>
+              <div className="rank-team"><b>{r.team_name || r.team?.name || "Team"}</b><span>{r.team?.leader?.name || r.leader_name || "Team leader"}</span></div>
+              <strong>R3: {r.score ?? "—"}</strong>
             </div>
           ))}
         </div>
@@ -6142,6 +6142,17 @@ function ResultRequest({ hackathons: initialHackathons, selectedId, setSelectedI
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [preview, setPreview] = useState([]);
+  const [previewLoading, setPreviewLoading] = useState(false);
+
+  useEffect(() => {
+    if (!selectedId) { setPreview([]); return; }
+    setPreviewLoading(true);
+    apiFetch(`/results/hackathon/${selectedId}`)
+      .then((d) => setPreview(arr(d, "results", "data")))
+      .catch(() => setPreview([]))
+      .finally(() => setPreviewLoading(false));
+  }, [selectedId]);
 
   const loadHackathons = async () => {
     setLoadingHackathons(true);
@@ -6205,6 +6216,20 @@ function ResultRequest({ hackathons: initialHackathons, selectedId, setSelectedI
           {busy ? "Sending..." : "Request Admin approval"}
         </button>
       </div>
+      <h3>Results Preview (R1 + R2 + R3)</h3>
+      <p>Exactly what students see after approval: rank, team, members, R1, R2, R3 and total. No feedback, GitHub, demo or decision is shown.</p>
+      {previewLoading ? <Loading /> : preview.length ? (
+        <div className="table-wrap"><table>
+          <thead><tr><th>Rank</th><th>Team</th><th>Members</th><th>R1</th><th>R2</th><th>R3</th><th>Total</th></tr></thead>
+          <tbody>{preview.map((r, i) => (
+            <tr key={r.submission_id || r.team_id || i}>
+              <td>{r.rank ?? i + 1}</td><td>{r.team_name || "Team"}</td>
+              <td>{Array.isArray(r.members) ? r.members.join(", ") : (r.members || "—")}</td>
+              <td>{r.round1_score ?? "—"}</td><td>{r.round2_score ?? "—"}</td><td>{r.round3_score ?? "—"}</td>
+              <td><b>{r.total_score ?? r.score ?? "—"}</b></td>
+            </tr>))}</tbody>
+        </table></div>
+      ) : <Empty text="No results to preview for this hackathon yet." />}
     </Panel>
   );
 }

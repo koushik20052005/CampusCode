@@ -5024,9 +5024,7 @@ function StudentResultsPage() {
                         {rank === 1 ? "WINNER" : rank === 2 ? "2ND PLACE" : "3RD PLACE"}
                       </small>
                     ) : (
-                      <small className={`student-result-status ${decision}`}>
-                        {value(result.decision, result.status, "PUBLISHED")}
-                      </small>
+                      <small className="student-result-status finalist">FINALIST</small>
                     )}
                   </div>
 
@@ -5130,7 +5128,7 @@ function StudentLeaderboardPage() {
                   <b>{value(item.team_name, item.team?.name, "Team")}</b>
                   <span>{value(item.leader_name, item.leader?.name, "Team leader")}</span>
                 </div>
-                <em>{value(item.score, item.total_score, "—")}</em>
+                <em>R3: {value(item.score, "—")}</em>
               </article>
             ))}
           </div>

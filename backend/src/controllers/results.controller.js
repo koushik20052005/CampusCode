@@ -224,20 +224,11 @@ export async function getHackathonResults(req, res) {
           Number(row.round1_score || 0) + Number(row.round2_score || 0) + Number(row.score || 0),
 
 
-        github_url:
-          row.github_url,
-
-        demo_url:
-          row.demo_url,
-
         project_description:
           row.project_description,
 
         submission_status:
           row.submission_status,
-
-        decision:
-          row.decision,
 
         reviewed_at:
           row.reviewed_at,
