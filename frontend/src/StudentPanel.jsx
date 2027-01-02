@@ -1322,12 +1322,7 @@ function AccountMenu({ navigate, onLogout }) {
         ) : null}
       </div>
         <aside className="account-quote-card">
-          <img src="/account-3am.webp" alt="A student building late at night" />
-          <div className="account-quote-body">
-            <p className="account-quote">3 AM. An idea that won&apos;t let you sleep.</p>
-            <p className="account-quote-sub">That&apos;s where every great build begins.</p>
-            <p className="account-quote-foot">BUILD. COMPETE. SHIP. — CAMPUSCODE</p>
-          </div>
+          <img src="/account-campus-sleeps.webp" alt="The campus sleeps. Your idea doesn't." />
         </aside>
       </div>
     </section>

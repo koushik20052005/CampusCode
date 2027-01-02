@@ -5893,7 +5893,7 @@ body.quiz-taking .student-mobile-topbar {
 .account-layout{display:flex;gap:16px;align-items:stretch;padding-bottom:130px}
 .account-layout .account-menu{flex:1;min-width:0}
 .account-quote-card{flex:none;width:360px;background:#0b0b0f;border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
-.account-quote-card img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block}
+.account-quote-card img{width:100%;height:auto;display:block}
 .account-quote-body{padding:26px 24px 24px;display:flex;flex-direction:column;flex:1}
 .account-quote{font-size:26px;line-height:1.25;letter-spacing:-.03em;color:#fff;margin:0 0 12px;font-weight:800}
 .account-quote-sub{font-size:14px;color:#a7d94b;line-height:1.5;margin:0}
