@@ -26,18 +26,10 @@ export function StudentPrizes({ hackathonId }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState("");
   const [claiming, setClaiming] = useState(null);
-  const [form, setForm] = useState({ claimant_name: "", whatsapp: "", upi_id: "", delivery_address: "" });
-  const [busy, setBusy] = useState(false);
-  const [claimed, setClaimed] = useState(null);
   const load = () => api(`/prizes/hackathon/${hackathonId}`).then(setData).catch(e => setErr(e.message));
   useEffect(() => { if (hackathonId) load(); }, [hackathonId]);
   if (err) return <div style={S.wrap}><p>{err}</p></div>;
   if (!data) return <div style={S.wrap}><p>Loading prizes…</p></div>;
-  const submit = async () => {
-    setBusy(true);
-    try { const r = await api(`/prizes/${claiming.id}/claim`, { method: "POST", body: JSON.stringify(form) }); setClaimed({ title: claiming.title, claim_link: r.claim_link || "", description: r.description || "" }); setClaiming(null); await load(); }
-    catch (e) { alert(e.message); } finally { setBusy(false); }
-  };
   return (
     <div style={S.wrap}>
       <div style={S.hero}>
@@ -53,7 +45,7 @@ export function StudentPrizes({ hackathonId }) {
             <h3 style={{ margin: "12px 0 6px" }}>{p.title}</h3>
             {p.prize_value && <div style={{ fontSize: 22, fontWeight: 900 }}>{p.prize_value}</div>}
             {p.my_claim
-              ? <><button style={S.grey} disabled>✓ {p.my_claim.status === "DELIVERED" ? "Delivered" : p.my_claim.status === "APPROVED" ? "Approved" : "Claimed"}</button>{p.description && <p style={{ color: "#4b5563", wordBreak: "break-all" }}>{p.description}</p>}{p.claim_link && <a href={p.claim_link} target="_blank" rel="noreferrer" style={{ ...S.btn, display: "block", textAlign: "center", textDecoration: "none", marginTop: 10, boxSizing: "border-box" }}>Open Claim Link ↗</a>}</>
+              ? <><button style={S.grey} disabled>✓ {p.my_claim.status === "DELIVERED" ? "Delivered" : p.my_claim.status === "APPROVED" ? "Approved" : "Claimed"}</button></>
               : p.eligible
                 ? <button style={S.btn} onClick={() => setClaiming(p)}>Claim Prize</button>
                 : <button style={S.grey} disabled>Not eligible</button>}
@@ -62,24 +54,10 @@ export function StudentPrizes({ hackathonId }) {
       </div>
       {claiming && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.55)", display: "grid", placeItems: "center", zIndex: 9999, padding: 16 }}>
-          <div style={{ ...S.card, width: "100%", maxWidth: 440 }}>
-            <h3 style={{ marginTop: 0 }}>Check mail to claim 📩</h3><p style={{ color: "#4b5563" }}>Claim <b>{claiming.title}</b> — submit your details below, then check your mail to claim your prize. Your claim link will appear here after you submit.</p>
-            {[["claimant_name","Full name *"],["whatsapp","WhatsApp number *"],["upi_id","UPI ID (for cash prize)"],["delivery_address","Delivery address (for goodies)"]].map(([k,label]) => (
-              <input key={k} style={S.input} placeholder={label} value={form[k]} onChange={e => setForm({ ...form, [k]: e.target.value })} />
-            ))}
-            <button style={S.btn} disabled={busy} onClick={submit}>{busy ? "Submitting…" : "Submit Claim"}</button>
-            <button style={{ ...S.grey, marginTop: 8 }} onClick={() => setClaiming(null)}>Cancel</button>
-          </div>
-        </div>
-      )}
-      {claimed && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.55)", display: "grid", placeItems: "center", zIndex: 9999, padding: 16 }}>
-          <div style={{ ...S.card, width: "100%", maxWidth: 440 }}>
+          <div style={{ ...S.card, width: "100%", maxWidth: 440, textAlign: "center" }}>
             <h3 style={{ marginTop: 0 }}>Check mail to claim 📩</h3>
-            <p style={{ color: "#4b5563" }}>Your claim for <b>{claimed.title}</b> is submitted. Please check your mail to claim your prize.</p>
-            {claimed.description && <p style={{ color: "#4b5563", wordBreak: "break-all" }}>{claimed.description}</p>}
-            {claimed.claim_link && <a href={claimed.claim_link} target="_blank" rel="noreferrer" style={{ ...S.btn, display: "block", textAlign: "center", textDecoration: "none", boxSizing: "border-box" }}>Open Claim Link ↗</a>}
-            <button style={{ ...S.grey, marginTop: 8 }} onClick={() => setClaimed(null)}>Close</button>
+            <p style={{ color: "#4b5563" }}>We have already sent the claim mail for <b>{claiming.title}</b> to your team leader. Please check your mail (including spam/promotions) to claim your prize.</p>
+            <button style={S.btn} onClick={() => setClaiming(null)}>Close</button>
           </div>
         </div>
       )}
