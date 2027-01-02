@@ -2870,7 +2870,7 @@ function HackMatePage({ onGoToMyTeam }) {
                         <small>SKILLS</small>
                         <div className="hackmate-skill-list">
                           {Array.isArray(candidate.skills) && candidate.skills.length ? (
-                            candidate.skills.map((skill) => <b key={skill}>{skill}</b>)
+                            candidate.skills.flatMap((skill) => String(skill).split(/[,;|]/).map((s) => s.trim()).filter(Boolean)).map((skill) => <b key={skill}>{skill}</b>)
                           ) : (
                             <span>No skills listed</span>
                           )}

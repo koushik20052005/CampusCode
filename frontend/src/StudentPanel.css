@@ -6172,3 +6172,14 @@ body.quiz-taking .student-mobile-topbar {
 /* Results / Leaderboard unpublished empty-state images (24 Dec 2026) */
 .student-empty-image{width:min(520px,100%);height:auto;display:block;border-radius:14px}
 @media(max-width:620px){.student-empty-image{width:100%}}
+
+/* HackMate candidate card layout fix 2 Jan 2027 */
+.hackmate-candidate-card{grid-template-columns:minmax(280px,1.3fr) auto minmax(240px,1fr) !important;align-items:start !important}
+.hackmate-candidate-person{min-width:0 !important}
+.hackmate-candidate-person>div:last-child{min-width:0 !important;flex:1 !important}
+.hackmate-candidate-person h3,.hackmate-candidate-person span,.hackmate-candidate-person p{overflow-wrap:break-word !important}
+.hackmate-candidate-details{min-width:0 !important;text-align:left !important}
+.hackmate-candidate-details .hackmate-skill-list{justify-content:flex-start !important}
+.hackmate-candidate-actions{grid-column:1/-1 !important;justify-content:flex-start !important}
+@media(max-width:1100px){.hackmate-candidate-card{grid-template-columns:minmax(0,1fr) auto !important}.hackmate-candidate-details{grid-column:1/-1 !important}}
+@media(max-width:650px){.hackmate-candidate-card{grid-template-columns:1fr !important}}
