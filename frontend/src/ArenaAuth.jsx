@@ -143,14 +143,21 @@ export default function ArenaAuth({ initialMode = 'login' }) {
   const strength = strengthFor(rgPass);
 
   const loadCaptcha = async () => {
-    try {
-      const { ok, data } = await getJSON('/auth/captcha');
-      if (ok && data.success) {
-        setCaptchaId(data.captchaId);
-        setCaptchaSvg(data.svg);
-        setCaptchaText('');
-      }
-    } catch { /* captcha retries on submit */ }
+    // Render free tier spins down: first request can take ~50s or fail
+    // while waking. Retry for up to ~2 min instead of leaving '...'
+    // forever (2 Jan 2027: captcha stuck loading on login).
+    for (let attempt = 0; attempt < 24; attempt++) {
+      try {
+        const { ok, data } = await getJSON(`/auth/captcha?t=${Date.now()}`);
+        if (ok && data.success && data.svg) {
+          setCaptchaId(data.captchaId);
+          setCaptchaSvg(data.svg);
+          setCaptchaText('');
+          return;
+        }
+      } catch { /* server waking — retry below */ }
+      await new Promise((r) => setTimeout(r, 3000));
+    }
   };
 
   useEffect(() => { loadCaptcha(); }, []);
@@ -612,7 +619,7 @@ export default function ArenaAuth({ initialMode = 'login' }) {
         {captchaSvg ? (
           <span className="captcha-img" dangerouslySetInnerHTML={{ __html: captchaSvg }} />
         ) : (
-          <span className="captcha-img">...</span>
+          <span className="captcha-img">Loading code… tap ↻ if stuck</span>
         )}
         <button
           type="button"
@@ -942,7 +949,7 @@ export default function ArenaAuth({ initialMode = 'login' }) {
                       {captchaSvg ? (
                         <span className="captcha-img" dangerouslySetInnerHTML={{ __html: captchaSvg }} />
                       ) : (
-                        <span className="captcha-img">...</span>
+                        <span className="captcha-img">Loading code… tap ↻ if stuck</span>
                       )}
                       <button
                         type="button"
