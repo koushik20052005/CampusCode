@@ -21,6 +21,7 @@ import PartnerPanel from "./PartnerPanel";
 import PublicDigitalCard from "./pages/PublicDigitalCard";
 import PublicVerify from "./pages/PublicVerify";
 import AdaptBuildXEvent from "./pages/AdaptBuildXEvent";
+import FounderPage from "./pages/FounderPage";
 
 
 
@@ -488,6 +489,8 @@ function App() {
         =================================================== */}
 
                 <Route path="/events/adaptbuildx" element={<AdaptBuildXEvent />} />
+                <Route path="/founder" element={<FounderPage />} />
+                <Route path="/about" element={<FounderPage />} />
 <Route
           path="*"
           element={
